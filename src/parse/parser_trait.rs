@@ -363,6 +363,59 @@ pub trait ParserExt<'src, I: Input + ?Sized, A, E: ParseEnvironment = environmen
         self.then(next).map(|(_, second)| second)
     }
 
+    /// Wraps `self` around [bracket delimiters](https://en.wikipedia.org/wiki/Delimiter#Bracket_delimiters),
+    /// parsing the `prefix`, `self` and `suffix` in sequential order.
+    /// 
+    /// The AST payload of the delimiter parsers are discarded.
+    fn delimited_by<P, S, B, C>(self, prefix: P, suffix: S) -> derived::DelimitedBy<Self, P, S, A, B, C>
+    where
+        P: Parser<'src, I, B, E>,
+        S: Parser<'src, I, C, E>,
+        Self: Sized,
+    {
+        prefix.ignore_then(self).then_ignore(suffix)
+    }
+    /// Chains `self` to repeat *zero* or more times, separated by a separator.
+    /// Corresponds to `(self (separator self)*)*`.
+    /// The AST payloads of the separator parser is discarded.
+    /// 
+    /// Either `self` or `separator` must comsume input.
+    /// Otherwise, attempting a parse results in
+    /// [`ParseOutcome::Fatal`](crate::parse::ParseOutcome::Fatal) failure.
+    /// 
+    /// Note that trailing separators *after* the last item are not consumed.
+    fn separated_by<S, B>(self, separator: S) -> derived::SeparatedBy<'src, Self, I, A, E, S, B>
+    where
+        S: Parser<'src, I, B, E>,
+        Self: Clone + Sized,
+    {
+        (self.clone().then(separator.ignore_then(self).many()))
+            .optional()
+            .map(|payload| match payload {
+                None => Vec::default(),
+                Some((first, mut rest)) => {
+                    rest.insert(0, first);
+                    rest
+                }
+            })
+    }
+    /// Chains `self` to repeat *one* or more times, separated by a separator.
+    /// Corresponds to `(self (separator self)*)*`.
+    /// The AST payloads of the separator parser is discarded.
+    /// 
+    /// Either `self` or `separator` must comsume input.
+    /// Otherwise, attempting a parse results in
+    /// [`ParseOutcome::Fatal`](crate::parse::ParseOutcome::Fatal) failure.
+    /// 
+    /// Note that trailing separators *after* the last item are not consumed.
+    fn separated_by_one<S, B>(self, separator: S) -> derived::SeparatedByOne<'src, Self, A, S, B>
+    where
+        S: Parser<'src, I, B, E>,
+        Self: Clone + Sized,
+    {
+        self.clone().then(separator.ignore_then(self).many())
+    }
+
     /// Speculatively parses `self` and the given parser.
     ///
     /// Unlike [`ParserExt::or`], the payloads of `self` and `other` may be different, producing an [`Either<A, B>`] payload.
@@ -417,6 +470,32 @@ pub mod derived {
     pub type ThenIgnore<L, R, A, B> = Map<Then<L, R>, fn((A, B)) -> A, (A, B)>;
     /// The derived parser type of [`ParserExt::ignore_then`].
     pub type IgnoreThen<L, R, A, B> = Map<Then<L, R>, fn((A, B)) -> B, (A, B)>;
+    
+
+    /// The derived parser type of [`ParserExt::delimited_by`].
+    pub type DelimitedBy<SELF, P, S, A, B, C> = ThenIgnore<
+        IgnoreThen<P, SELF, B, A>,
+        S, A, C,
+    >;
+    /// The derived parser type of [`ParserExt::separated_by`].
+    pub type SeparatedBy<'src, SELF, I, A, E, S, B> = Map<
+        Optional<
+            'src,
+            Then<SELF, Repetition<
+                IgnoreThen<S, SELF, B, A>
+            >>,
+            I,
+            (A, Vec<A>),
+            E,
+        >, 
+        fn(Option<(A, Vec<A>)>) -> Vec<A>,
+        Option<(A, Vec<A>)>,
+    >;
+    /// The derived parser type of [`ParserExt::separated_by_one`].
+    pub type SeparatedByOne<'src, SELF, A, S, B> = 
+        Then<SELF, Repetition<
+            IgnoreThen<S, SELF, B, A>,
+        >>;
 
     /// The derived parser type of [`ParserExt::either_or`].
     pub type EitherOr<L, R, A, B> =
