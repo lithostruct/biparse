@@ -118,9 +118,9 @@ If you wish to use raw syntax kinds, Biparse provides [`cst::NoLang`], which is 
 
 ### Limitations on Error Recovery
 
-Biparse's notion of error recovery makes [panic-mode error recovery](https://www.geeksforgeeks.org/compiler-design/error-recovery-strategies-in-compiler-design/) easy, but may be a bad fit for s-expressions. In fact, `)` *isn't* a safe synchronization character because nested lists eg. `"(!error ) resumed )"` may cause false positives for recovery!
+Biparse's notion of error recovery makes [panic-mode error recovery](https://www.geeksforgeeks.org/compiler-design/error-recovery-strategies-in-compiler-design/) easy, though error recovery for S-expressions comes with some complications.
 
-We make the simplification that parsing of an S-expression makes no attempt at error recovery. All failures become terminating.
+We make the simplification for now that parsing of an S-expression makes no attempt at error recovery. All failures become terminating. [Later](#failure-recovery), we'll cover how failure recovery for S-expressions may be tackled.
 
 ## `SkippingStr` Implementation
 
@@ -675,3 +675,218 @@ where 'source : 'parse {
 ```
 
 This parser behaves identically to that made by [`SkippingStr`](#skippingstr-implementation).
+
+## Failure Recovery
+
+This portion of the example covers a somewhat complicated facet of Biparse's error recovery with regards to bracket delimiters.
+
+If you have a good idea why naive panic-mode recovery may result in undesired emergent interactions, you may skip to [here] for the implementation. We will continue to use the `LexerStream` implementation for convenience, but the following should be applicable for most [`Input`] types too.
+
+### Why Should You Care?
+
+Well, for one, that the above S-expression parser is in fact sufficient to parse a toy Lisp implementation.
+
+Compilers and language servers don't tend to halt at the first syntax error produced. If possible, they will continue through the production and continue to parse the language, detecting as much syntax errors as possible while ensuring cascading failures resulting from malformed syntax are not falsely reported.
+
+This will give a pretty good idea of how committed failure recovery works for Biparse.
+
+### Is `)` a Synchronization Token?
+
+Biparse's statelesss parsing makes panic-mode recovery work well *if* certain tokens are unambiguously safe synchronization points. Think of semicolons in a typical whitespace-insensitive programming language. That is not the case for S-expressions, which rely primarily on [bracket delimiters](https://en.wikipedia.org/wiki/Delimiter#Bracket_delimiters) via parentheses.
+
+Consider the following example, which we'll be using as our test case for this section:
+```text
+(head (!ERROR ()) resume)
+```
+
+Upon reaching `!`, which is an unrecognized symbol, Biparse will fail. If we perform stateless synchronization up to the *first* closing parenthesis,
+```text
+(head (!ERROR ()) resume)
+                ^ recovery success to here?
+```
+
+Despite the latter half of the top-level list item being well-formed, resuming parsing here will cause the next token yielded by the input to be `)`, immediately causing another failure. What we really want is for recovery to go pass the well-formed `()` pair to here (eliding whitespace):
+```text
+(head (!ERROR ()) resume)
+                  ^ recovery success!
+```
+
+This means that:
+- The error recovery strategy described here relies on balanced delimiters. We don't exactly have much else to go off of.
+- The strategy needs to account for and ignore *well-balanced* parentheses pairs within the recovery region.
+- Hence, parse failure is only committed to *if and only if* a corresponding closing parenthesis is not found when producing a list.
+
+### Approach
+
+With the above section in mind, we add commitment to the closing delimiter of a list, the right parenthesis:
+
+```rust,ignore
+fn sexp_parser<'source, 'parse, E: ParseEnvironment>()
+-> impl Parser<'parse, LexerStream<'source, Kind>, SExp, E>
+where
+    'source: 'parse,
+{
+    let atom = just::<'parse, LexerStream<'source, Kind>, E, _>(WithText(Kind::Atom));
+
+    Recursive::new(|sexp| {
+        atom.map(|(_kind, s)| SExp::Atom(s.to_owned()))
+            .named("atom", Kind::Atom)
+            .or(
+                just(Kind::LeftParen)
+                .ignore_then(sexp.many().map(SExp::List))
+                .then_ignore(just(Kind::RightParen).commit())  // <-- committed!
+                .named("list", Kind::List)
+            )
+    })
+}
+```
+
+Right now, the committed failure will simply propagate outwards until it reaches the top level and becomes terminal. Let's handle it via [`recover`](ParserExt::recover):
+
+```rust,ignore
+fn sexp_parser<'source, 'parse, E: ParseEnvironment>()
+-> impl Parser<'parse, LexerStream<'source, Kind>, SExp, E>
+where
+    'source: 'parse,
+{
+    let atom = just::<'parse, LexerStream<'source, Kind>, E, _>(WithText(Kind::Atom));
+
+    Recursive::new(|sexp| {
+        atom.map(|(_kind, s)| SExp::Atom(s.to_owned()))
+            .named("atom", Kind::Atom)
+            .or(
+                just(Kind::LeftParen)
+                .ignore_then(sexp.many().map(SExp::List))
+                .then_ignore(just(Kind::RightParen).commit())
+                .named("list", Kind::List)
+                .recover(
+                    /* with */,
+                    /* closure */,
+                    /* kind */,
+                )
+            )
+    })
+}
+```
+
+We'll add two more cases to our `Kind` corresponding to `Skipped` tokens during recovery and an `Error` production. We will also need a suitable AST value to recover this production *to*, so we'll also augment the AST type with `SExp::Hole`, which embeds the diagnostic `Id` value generated upon recovery.
+
+These won't be shown explicitly here, but you can refer to the complete code in the examples folder of the crate repository.
+
+`closure` and `kind` are pretty self-explanatory. What is challenging is the recovery parser `with`. Let's pull it out into its own definition:
+
+```rust,ignore
+let balanced_parens_recovery = todo!()
+```
+
+The goal of balanced parentheses recovery is to recover up to and including the closing parenthesis corresponding to a previously consumed opening parenthesis. We'll be using `ignore()` liberally here, as we do not need to retain any of the AST payload that this parser produces (as `SExp::Hole` just stores the diagnostic `Id`).
+
+A closing parenthesis may be after zero or more elements:
+```rust,ignore
+let balanced_parens_recovery =
+    /* elem */
+    .many()
+    .then(just(Kind::RightParen))
+    .ignore();
+```
+
+And elements can be either any token other than `(` or `)`:
+```rust,ignore
+let balanced_parens_recovery =
+    /* list? */
+    .or(
+        just(Matches::new::<LexerStream<'source, Kind>>(
+            Kind::Skipped,
+            |token: &Result<&Kind, &()>| !matches!(token, Ok(Kind::RightParen)),
+        ))
+        .ignore()
+    )
+    .many()
+    .then(just(Kind::RightParen))
+    .ignore();
+```
+
+Or an opening parenthesis, followed by zero or more elements, followed by a closing parenthesis:
+```rust,ignore
+let balanced_parens_recovery =
+    just(Kind::LeftParen)
+        .then(/* elem* ')' */)
+        .ignore()
+    .or(
+        just(Matches::new::<LexerStream<'source, Kind>>(
+            Kind::Skipped,
+            |token: &Result<&Kind, &()>| !matches!(token, Ok(Kind::RightParen)),
+        ))
+        .ignore()
+    )
+    .many()
+    .then(just(Kind::RightParen))
+    .ignore();
+```
+
+Come to think about it, isn't that part exactly what we're trying to define with `balanced_parens_recovery`?
+```rust,ignore
+let balanced_parens_recovery: Recursive<dyn Parser<'_, LexerStream<'_, Kind>, (), _>> =
+    Recursive::new(|this|
+        just(Kind::LeftParen)
+            .then(this)
+            .ignore()
+        .or(
+            just(Matches::new::<LexerStream<'source, Kind>>(
+                Kind::Skipped,
+                |token: &Result<&Kind, &()>| !matches!(token, Ok(Kind::RightParen)),
+            ))
+            .ignore()
+        )
+        .many()
+        .then(just(Kind::RightParen))
+        .ignore()
+    );
+```
+
+There we have it, our balanced delimiter recovery strategy! Not exactly easy, but this is where the expressivity of recovery strategies shines.
+
+We can now put it all together:
+
+```rust,ignore
+fn sexp_parser<'source, 'parse, E: ParseEnvironment>()
+-> impl Parser<'parse, LexerStream<'source, Kind>, SExp, E>
+where
+    'source: 'parse,
+    E::ErrorSupply : IdSupply<Id = usize>,  // <-- new constraint!
+{
+    let atom = just::<'parse, LexerStream<'source, Kind>, E, _>(WithText(Kind::Atom));
+    
+    let balanced_parens_recovery: Recursive<dyn Parser<'_, LexerStream<'_, Kind>, (), _>> = 
+    Recursive::new(|this|
+        just(Kind::LeftParen)
+            .then(this)
+            .ignore()
+        .or(
+            just(Matches::new::<LexerStream<'source, Kind>>(
+                Kind::Skipped,
+                |token| !matches!(token, Ok(Kind::RightParen)),
+            ))
+            .ignore()
+        )
+        .many()
+        .then(just(Kind::RightParen))
+        .ignore()
+    );
+
+    Recursive::new(|sexp| {
+        atom.map(|(_kind, s)| SExp::Atom(s.to_owned()))
+            .named("atom", Kind::Atom)
+            .or(just(Kind::LeftParen)
+                .ignore_then(sexp.many().map(SExp::List))
+                .then_ignore(just(Kind::RightParen).commit())
+                .named("list", Kind::List)
+                .recover(
+                    balanced_parens_recovery,   // <-- filled!
+                    |eid, ()| SExp::Hole(eid),
+                    Kind::Error,
+                )
+            )
+    })
+}
+```

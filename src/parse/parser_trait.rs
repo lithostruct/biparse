@@ -8,11 +8,7 @@ use crate::{
     combinator::{
         As, Associate, Commit, Fatal, IntoOwned, Map, Node, Or, Recover, Repetition, Success, Then,
         TryMap, end, success,
-    },
-    cst::IdSupply,
-    failure::ParseFailure,
-    input::Input,
-    parse::{ParseArtifact, ParseOutput, ParseStateData, TerminalFailure, environment},
+    }, cst::IdSupply, failure::ParseFailure, input::Input, parse::{ParseArtifact, ParseOutput, ParseStateData, TerminalFailure, environment},
 };
 
 /// Type alias over [`ParseStateData`] which provides more straightforward type arguments for usage in [`Parser`] implementors.
@@ -50,7 +46,8 @@ pub trait Parser<'src, I: Input + ?Sized, A, E: ParseEnvironment = environment::
     ) -> (ParseState<'src, I, E>, ParseOutput<A, E>);
 
     /// Checks the input for any errors/diagnostics from the given state.
-    /// AST, raw CST and association information may be opportunistically omitted or discarded.
+    /// AST and association information may be opportunistically omitted or discarded,
+    /// but CST and diagnostic information must be constructed in full.
     ///
     /// Implementors are encouraged to override this default implementation;
     /// an adherent implementation must preserve both overall parsing outcome
@@ -109,11 +106,21 @@ pub trait ParserExt<'src, I: Input + ?Sized, A, E: ParseEnvironment = environmen
     ///
     /// - [`Ok`] indicates a successful top-level parse, returning [`ParseArtifact`].
     /// - [`Err`] indicates a terminal parse failure ([`TerminalFailure`]).
-    fn parse_all(
-        &self,
-        input: &'src I,
-    ) -> Result<ParseArtifact<A, E>, TerminalFailure<E::Failure>> {
-        self.then_ignore(end())
+    fn parse_all(&self, input: &'src I) -> Result<ParseArtifact<A, E>, TerminalFailure<E>> {
+        // let (state, output) = self.parse(input, ParseState::<I, E>::new(input));
+        // match output.into_lifted() {
+        //     Ok(artifact) => {
+        //         let end_output = end().parse(input, state).1;
+        //         match end_output.ast.into_result() {
+        //             Ok(()) => (),
+        //             Err(failure) => {
+        //                 input.
+        //             },
+        //         }
+        //     },
+        //     Err(_) => todo!(),
+        // }
+        self.commit().then_ignore(end().commit())
             .parse(input, ParseState::<I, E>::new(input))
             .1
             .into_lifted()
@@ -122,12 +129,11 @@ pub trait ParserExt<'src, I: Input + ?Sized, A, E: ParseEnvironment = environmen
     ///
     /// - [`Ok`] indicates a successful top-level parse, which may contain diagnostics generated from recovery.
     /// - [`Err`] indicates a terminal parse failure ([`TerminalFailure`]).
-    fn check_all(&self, input: &'src I) -> Result<Vec<E::Failure>, TerminalFailure<E::Failure>> {
-        self.then_ignore(end())
+    fn check_all(&self, input: &'src I) -> Result<ParseArtifact<(), E>, TerminalFailure<E>> {
+        self.commit().then_ignore(end().commit())
             .check(input, ParseState::<I, E>::new(input))
             .1
             .into_lifted()
-            .map(|artifact| artifact.into_diagnostics())
     }
 
     /// Creates a type-erased [`Box`]-ed parser from `self`.
@@ -365,9 +371,13 @@ pub trait ParserExt<'src, I: Input + ?Sized, A, E: ParseEnvironment = environmen
 
     /// Wraps `self` around [bracket delimiters](https://en.wikipedia.org/wiki/Delimiter#Bracket_delimiters),
     /// parsing the `prefix`, `self` and `suffix` in sequential order.
-    /// 
+    ///
     /// The AST payload of the delimiter parsers are discarded.
-    fn delimited_by<P, S, B, C>(self, prefix: P, suffix: S) -> derived::DelimitedBy<Self, P, S, A, B, C>
+    fn delimited_by<P, S, B, C>(
+        self,
+        prefix: P,
+        suffix: S,
+    ) -> derived::DelimitedBy<Self, P, S, A, B, C>
     where
         P: Parser<'src, I, B, E>,
         S: Parser<'src, I, C, E>,
@@ -378,11 +388,11 @@ pub trait ParserExt<'src, I: Input + ?Sized, A, E: ParseEnvironment = environmen
     /// Chains `self` to repeat *zero* or more times, separated by a separator.
     /// Corresponds to `(self (separator self)*)*`.
     /// The AST payloads of the separator parser is discarded.
-    /// 
+    ///
     /// Either `self` or `separator` must comsume input.
     /// Otherwise, attempting a parse results in
     /// [`ParseOutcome::Fatal`](crate::parse::ParseOutcome::Fatal) failure.
-    /// 
+    ///
     /// Note that trailing separators *after* the last item are not consumed.
     fn separated_by<S, B>(self, separator: S) -> derived::SeparatedBy<'src, Self, I, A, E, S, B>
     where
@@ -402,11 +412,11 @@ pub trait ParserExt<'src, I: Input + ?Sized, A, E: ParseEnvironment = environmen
     /// Chains `self` to repeat *one* or more times, separated by a separator.
     /// Corresponds to `(self (separator self)*)*`.
     /// The AST payloads of the separator parser is discarded.
-    /// 
+    ///
     /// Either `self` or `separator` must comsume input.
     /// Otherwise, attempting a parse results in
     /// [`ParseOutcome::Fatal`](crate::parse::ParseOutcome::Fatal) failure.
-    /// 
+    ///
     /// Note that trailing separators *after* the last item are not consumed.
     fn separated_by_one<S, B>(self, separator: S) -> derived::SeparatedByOne<'src, Self, A, S, B>
     where
@@ -470,32 +480,18 @@ pub mod derived {
     pub type ThenIgnore<L, R, A, B> = Map<Then<L, R>, fn((A, B)) -> A, (A, B)>;
     /// The derived parser type of [`ParserExt::ignore_then`].
     pub type IgnoreThen<L, R, A, B> = Map<Then<L, R>, fn((A, B)) -> B, (A, B)>;
-    
 
     /// The derived parser type of [`ParserExt::delimited_by`].
-    pub type DelimitedBy<SELF, P, S, A, B, C> = ThenIgnore<
-        IgnoreThen<P, SELF, B, A>,
-        S, A, C,
-    >;
+    pub type DelimitedBy<SELF, P, S, A, B, C> = ThenIgnore<IgnoreThen<P, SELF, B, A>, S, A, C>;
     /// The derived parser type of [`ParserExt::separated_by`].
     pub type SeparatedBy<'src, SELF, I, A, E, S, B> = Map<
-        Optional<
-            'src,
-            Then<SELF, Repetition<
-                IgnoreThen<S, SELF, B, A>
-            >>,
-            I,
-            (A, Vec<A>),
-            E,
-        >, 
+        Optional<'src, Then<SELF, Repetition<IgnoreThen<S, SELF, B, A>>>, I, (A, Vec<A>), E>,
         fn(Option<(A, Vec<A>)>) -> Vec<A>,
         Option<(A, Vec<A>)>,
     >;
     /// The derived parser type of [`ParserExt::separated_by_one`].
-    pub type SeparatedByOne<'src, SELF, A, S, B> = 
-        Then<SELF, Repetition<
-            IgnoreThen<S, SELF, B, A>,
-        >>;
+    pub type SeparatedByOne<'src, SELF, A, S, B> =
+        Then<SELF, Repetition<IgnoreThen<S, SELF, B, A>>>;
 
     /// The derived parser type of [`ParserExt::either_or`].
     pub type EitherOr<L, R, A, B> =

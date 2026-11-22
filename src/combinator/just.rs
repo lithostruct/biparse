@@ -80,45 +80,6 @@ where
         }
     }
 
-    fn check(
-        &self,
-        input: &'src I,
-        state: ParseState<'src, I, E>,
-    ) -> (ParseState<'src, I, E>, ParseOutput<(), E>) {
-        match self.pattern.matches_at(input, state.cursor) {
-            Ok(matched) => {
-                let new_state = ParseStateData {
-                    cursor: matched.next_cursor,
-                    ..state
-                };
-                (
-                    new_state,
-                    ParseOutput {
-                        ast: ParseOutcome::Success(()),
-                        cst: AssociatedGreenCst::new(),
-                    },
-                )
-            }
-            Err(error_position) => {
-                let failure = E::Failure::failure_at(
-                    input,
-                    state.cursor,
-                    FailureKind::ExpectedFound {
-                        hint: self.pattern.hint(),
-                        difference_at: error_position,
-                    },
-                );
-                (
-                    state,
-                    ParseOutput {
-                        ast: ParseOutcome::Speculative(failure),
-                        cst: AssociatedGreenCst::new(),
-                    },
-                )
-            }
-        }
-    }
-
     fn hint(&self) -> ParseHint {
         self.pattern.hint()
     }

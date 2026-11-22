@@ -163,12 +163,12 @@ impl<A, E: ParseEnvironment> ParseOutput<A, E> {
     /// This is typically used for top-level parser output;
     /// see [`ParserExt::parse_all`](crate::parse::ParserExt::parse_all)
     /// and [`ParserExt::check_all`](crate::parse::ParserExt::check_all).
-    pub fn into_lifted(self) -> Result<ParseArtifact<A, E>, TerminalFailure<E::Failure>> {
+    pub fn into_lifted(self) -> Result<ParseArtifact<A, E>, TerminalFailure<E>> {
         match self.ast.into_result() {
             Ok(ast) => Ok(ParseArtifact { ast, cst: self.cst }),
-            Err(terminating) => Err(TerminalFailure {
+            Err(terminating) => Err(TerminalFailureData {
                 terminating: Box::new(terminating),
-                recovered_diagnostics: self.cst.into_raw_diagnostics(),
+                partial_cst: self.cst,
             }),
         }
     }
@@ -244,12 +244,18 @@ impl<A, F> From<ParseOutcome<A, F>> for Result<A, F> {
 ///
 /// Converted from [`ParseOutput::into_lifted`].
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct TerminalFailure<T> {
+pub struct TerminalFailureData<Id: Eq + Hash, EId: Eq + Hash, T> {
     /// The main parse failure that caused termination of parsing.
     pub terminating: Box<T>,
-    /// Supplemental diagnostics from normal parsing prior to termination.
-    pub recovered_diagnostics: Vec<T>,
+    /// Partial CST constructed from normal parsing prior to termination.
+    pub partial_cst: AssociatedGreenCst<Id, EId, T>,
 }
+/// Alias over [`TerminalFailureData`] for more convenient usage.
+pub type TerminalFailure<E> = TerminalFailureData<
+    <<E as ParseEnvironment>::Supply as IdSupply>::Id,
+    <<E as ParseEnvironment>::ErrorSupply as IdSupply>::Id,
+    <E as ParseEnvironment>::Failure,
+>;
 
 /// The top-level payload of a successful parse.
 ///

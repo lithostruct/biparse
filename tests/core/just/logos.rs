@@ -208,7 +208,7 @@ fn mismatched_token() {
     expect![[r#"
         (1, 1) expected:
              | └─ token Root
-             | found: 0 at (1, 1)"#]]
+             | found: token Plus at (1, 1)"#]]
     .assert_eq(&result.unwrap_err().terminating.to_string());
 }
 #[test]
@@ -222,7 +222,7 @@ fn unrecognized_token() {
     expect![[r#"
         (1, 1) expected:
              | └─ token Root
-             | found: 0 at (1, 1)"#]]
+             | found: lex error () at (1, 1)"#]]
     .assert_eq(&result.unwrap_err().terminating.to_string());
 }
 

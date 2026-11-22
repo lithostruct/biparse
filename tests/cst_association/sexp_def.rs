@@ -1,9 +1,6 @@
 use std::str::FromStr;
 
-use biparse::{
-    cst::IdSupply, green::GreenInterner, input::str::SkippingStr, parse::TerminalFailure,
-    prelude::*,
-};
+use biparse::{cst::IdSupply, green::GreenInterner, input::str::SkippingStr, prelude::*};
 use expect_test::expect;
 use indoc::indoc;
 use proptest::{arbitrary::any, proptest, strategy::Strategy};
@@ -67,9 +64,7 @@ impl SExp {
     /// The [`FromStr`] implementation delegates to this function.
     ///
     /// Refer to [`Self::parse_with`] for expected format.
-    pub fn parse(
-        s: &str,
-    ) -> Result<Self, TerminalFailure<<environment::Rich as ParseEnvironment>::Failure>> {
+    pub fn parse(s: &str) -> Result<Self, TerminalFailure<environment::Rich>> {
         SExp::parse_with::<environment::Rich>(s)
     }
 
@@ -91,7 +86,7 @@ impl SExp {
     ///   This is to retain the injective invariants for [`Lang`].
     ///
     /// CST information from the parse is discarded, and no recovery is attempted in the event of malformed input.
-    pub fn parse_with<E: ParseEnvironment>(s: &str) -> Result<Self, TerminalFailure<E::Failure>> {
+    pub fn parse_with<E: ParseEnvironment>(s: &str) -> Result<Self, TerminalFailure<E>> {
         let skipping = SkippingStr::whitespace(s, SyntaxKind(100));
 
         // It doesn't matter what CST data we assign here because it can never be accurate.
@@ -138,7 +133,7 @@ impl SExp {
     }
 }
 impl FromStr for SExp {
-    type Err = TerminalFailure<<environment::Rich as ParseEnvironment>::Failure>;
+    type Err = TerminalFailure<environment::Rich>;
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         SExp::parse_with::<environment::Rich>(s)
     }

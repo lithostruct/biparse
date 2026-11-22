@@ -83,7 +83,25 @@ where
         input: &'src I,
         state: ParseState<'src, I, E>,
     ) -> (ParseState<'src, I, E>, ParseOutput<(), E>) {
-        self.inner.check(input, state)
+        let (state, output) = self.inner.check(input, state);
+        match &output.ast {
+            ParseOutcome::Success(_) => {
+                // Take the CST forest and prepend the new predecessor.
+                let new_cst =
+                    state.with_interner(|interner| output.cst.attach_parent(self.kind, interner));
+                (
+                    state,
+                    ParseOutput {
+                        ast: output.ast,
+                        cst: new_cst,
+                    },
+                )
+            }
+            _ => {
+                // No point in predecessor creation when the AST output is a (currently unrecovered) failure.
+                (state, output)
+            }
+        }
     }
     fn hint(&self) -> ParseHint {
         match &self.name {
@@ -193,13 +211,33 @@ where
             }
         }
     }
+
     fn check(
         &self,
         input: &'src I,
         state: ParseState<'src, I, E>,
     ) -> (ParseState<'src, I, E>, ParseOutput<(), E>) {
-        self.inner.check(input, state)
+        let (state, output) = self.inner.check(input, state);
+        match &output.ast {
+            ParseOutcome::Success(_) => {
+                // Take the CST forest and prepend the new predecessor.
+                let new_cst =
+                    state.with_interner(|interner| output.cst.attach_parent(self.kind, interner));
+                (
+                    state,
+                    ParseOutput {
+                        ast: output.ast,
+                        cst: new_cst,
+                    },
+                )
+            }
+            _ => {
+                // No point in predecessor creation when the AST output is a (currently unrecovered) failure.
+                (state, output)
+            }
+        }
     }
+
     fn hint(&self) -> ParseHint {
         match &self.name {
             Some(name) => ParseHint::Named {

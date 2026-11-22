@@ -8,7 +8,7 @@ pub use crate::{
     input::{self, Input, LineColumn, Pattern},
     parse::{
         ParseArtifact, ParseEnvironment, ParseOutcome, ParseOutput, ParseState, Parser, ParserExt,
-        ParserIntoOwnedExt, RecursiveState, environment,
+        ParserIntoOwnedExt, RecursiveState, TerminalFailure, environment,
     },
 };
 pub use either::Either;

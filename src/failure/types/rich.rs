@@ -24,7 +24,7 @@ pub enum RichKind {
             tree
         },
         if diverges_at.len() == 1 {
-            format!("\nfound: {} at {}", diverges_at[0].1, diverges_at[0].0)
+            format!("\nfound: {} at {}", diverges_at[0].2, diverges_at[0].0)
         } else { String::new() }
     )]
     ExpectedFound {
