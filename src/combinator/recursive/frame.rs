@@ -204,6 +204,7 @@ pub(super) trait ErasedOutput {
 impl<A, E: ParseEnvironment> ErasedOutput for ParseOutput<A, E>
 where
     A: Clone + 'static,
+    E: 'static,
 {
     fn clone_erased(&self) -> Rc<dyn ErasedOutput> {
         Rc::new((*self).clone())

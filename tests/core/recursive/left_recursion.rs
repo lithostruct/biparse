@@ -90,7 +90,7 @@ fn non_growing_termination() {
 #[test]
 fn left_recursion_with_association() {
     let combinator: Recursive<dyn Parser<'_, str, Vec<(usize, char)>, environment::Rich>> =
-        Recursive::new(|this: Recursive<dyn Parser<'_, str, Vec<(usize, char)>>>| {
+        Recursive::new(|this: Recursive<dyn Parser<'_, str, Vec<(usize, char)>, environment::Rich>>| {
             this.then(just(Matches::always::<str>(SyntaxKind(0))))
                 .associate(SyntaxKind(0), |u, (mut acc, c)| {
                     acc.push((u, c));

@@ -61,7 +61,7 @@ where
                 )
             }
             Err(error_position) => {
-                let failure = E::Failure::failure_at(
+                let failure = E::Failure::native_at(
                     input,
                     state.cursor,
                     FailureKind::ExpectedFound {

@@ -1,10 +1,29 @@
-use std::str::FromStr;
+use std::{num::ParseIntError, str::FromStr};
 
 use biparse::{cst::IdSupply, green::GreenInterner, input::str::SkippingStr, prelude::*};
+use derive_more::Display;
 use expect_test::expect;
 use indoc::indoc;
 use proptest::{arbitrary::any, proptest, strategy::Strategy};
 use rowan::{NodeOrToken, SyntaxKind};
+use thiserror::Error;
+
+/// A [`ParseEnvironment`] implementor.
+pub struct Custom;
+impl ParseEnvironment for Custom {
+    type PrimarySupply = usize;
+    type SecondarySupply = usize;
+
+    type Failure = failure::types::Rich<Self::FailurePayload>;
+    type FailurePayload = ParseSExpError;
+}
+#[derive(Debug, Clone, Error)]
+pub enum ParseSExpError {
+    #[error("invalid data: {0}")]
+    InvalidData(&'static str),
+    #[error(transparent)]
+    ConversionError(#[from] ParseIntError),
+}
 
 /// A specialized S-expression variant, which embeds a SyntaxKind.
 ///
@@ -61,15 +80,6 @@ impl SExp {
     }
 
     /// Attempts to construct [`Self`] via parsing of an S-expression.
-    /// The [`FromStr`] implementation delegates to this function.
-    ///
-    /// Refer to [`Self::parse_with`] for expected format.
-    pub fn parse(s: &str) -> Result<Self, TerminalFailure<environment::Rich>> {
-        SExp::parse_with::<environment::Rich>(s)
-    }
-
-    /// Attempts to construct [`Self`] via parsing of an S-expression,
-    /// using the given [`ParseEnvironment`].
     ///
     /// Construction follows the following PEG:
     /// ```markdown,ignore
@@ -86,19 +96,15 @@ impl SExp {
     ///   This is to retain the injective invariants for [`Lang`].
     ///
     /// CST information from the parse is discarded, and no recovery is attempted in the event of malformed input.
-    pub fn parse_with<E: ParseEnvironment>(s: &str) -> Result<Self, TerminalFailure<E>> {
+    pub fn parse(s: &str) -> Result<Self, TerminalFailure<Custom>> {
         let skipping = SkippingStr::whitespace(s, SyntaxKind(100));
 
         // It doesn't matter what CST data we assign here because it can never be accurate.
-        use std::io::{Error, ErrorKind};
-        let syntax_kind: Box<dyn Parser<'_, SkippingStr<'_>, SyntaxKind, E>> =
+        let syntax_kind: Box<dyn Parser<'_, SkippingStr<'_>, SyntaxKind, Custom>> =
             just((SyntaxKind(2), regex::Regex::new(r":[0-9]+").unwrap()))
                 .try_map(|s: &str| {
                     if s == ":65535" {
-                        Err(Error::new(
-                            ErrorKind::InvalidData,
-                            "invalid value of node SyntaxKind 'u16::MAX'",
-                        ))
+                        Err(ParseSExpError::InvalidData("invalid value of node SyntaxKind 'u16::MAX'"))
                     } else {
                         // need to trim colon before try-mapping onto u16.
                         Ok(&s[1..])
@@ -108,10 +114,10 @@ impl SExp {
                 .map(SyntaxKind)
                 .boxed();
 
-        let parser: Recursive<dyn Parser<'_, SkippingStr<'_>, SExp, E>> =
+        let parser: Recursive<dyn Parser<'_, SkippingStr<'_>, SExp, Custom>> =
             Recursive::new_as("sexp", |this| {
                 // base case: identifier.
-                just::<SkippingStr<'_>, E, (SyntaxKind, regex::Regex)>((
+                just::<SkippingStr<'_>, Custom, (SyntaxKind, regex::Regex)>((
                     SyntaxKind(0),
                     regex::Regex::new(r"[a-zA-Z][a-zA-Z0-9_-]*").unwrap(),
                 ))
@@ -133,9 +139,9 @@ impl SExp {
     }
 }
 impl FromStr for SExp {
-    type Err = TerminalFailure<environment::Rich>;
+    type Err = TerminalFailure<Custom>;
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        SExp::parse_with::<environment::Rich>(s)
+        SExp::parse(s)
     }
 }
 
@@ -203,7 +209,7 @@ fn sexp_metatest() {
     .assert_debug_eq(&sexp);
 
     let err = SExp::from_str("(:65535)").unwrap_err();
-    expect!["(1, 8) invalid value of node SyntaxKind 'u16::MAX'"]
+    expect!["(1, 8) custom: invalid data: invalid value of node SyntaxKind 'u16::MAX'"]
         .assert_eq(&err.terminating.to_string());
 }
 

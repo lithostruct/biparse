@@ -8,7 +8,7 @@ use crate::{
     combinator::{
         As, Associate, Commit, Fatal, IntoOwned, Map, Node, Or, Recover, Repetition, Success, Then,
         TryMap, end, success,
-    }, cst::IdSupply, failure::ParseFailure, input::Input, parse::{ParseArtifact, ParseOutput, ParseStateData, TerminalFailure, environment},
+    }, cst::IdSupply, input::Input, parse::{ParseArtifact, ParseOutput, ParseStateData, TerminalFailure, environment::{self, ParseEnvironment}},
 };
 
 /// Type alias over [`ParseStateData`] which provides more straightforward type arguments for usage in [`Parser`] implementors.
@@ -30,14 +30,15 @@ pub type ParseState<'src, I, E: ParseEnvironment> = ParseStateData<'src, <I as I
 ///
 /// The final type parameter, E, is expected to be a [`ParseEnvironment`] implementor.
 /// [`ParseEnvironment`] is used to encapsulate the various types a parser uses that are not simply its input and output.
-/// Refer to the documentation on [`ParseEnvironment`] for more detail on the contained types.
-/// If not provided, it will default to [`environment::Rich`],
-/// which retains maximal failure information but may have significant overhead.
+/// Refer to the documentation on [`ParseEnvironment`] for more detail on the contained types,
+/// and the [`environment`] module for implementors.
+/// If not provided, it will default to [`environment::Minimal<Unit>`],
+/// which has low overhead but retains little to no failure information.
 ///
 /// The lifetime of the parser is used for zero-copy output. The input is bound by the lifetime,
 /// and returned values or parser state may take advantage of this to borrow tokens or slices of the input and hold on to them,
 /// if the input supports this.
-pub trait Parser<'src, I: Input + ?Sized, A, E: ParseEnvironment = environment::Rich> {
+pub trait Parser<'src, I: Input + ?Sized, A, E: ParseEnvironment = environment::Minimal<environment::Unit>> {
     /// Parse the input from the given state, returning a result state and output.
     fn parse(
         &self,
@@ -73,20 +74,6 @@ pub trait Parser<'src, I: Input + ?Sized, A, E: ParseEnvironment = environment::
     }
 }
 
-/// The trait describing additional information required by certain parsing constructs.
-///
-/// This trait should be implemented by zero-sized types.
-pub trait ParseEnvironment: 'static {
-    /// The type of the failure payload.
-    type Failure: ParseFailure;
-    /// The type of the supply provided to [`Associate`](crate::combinator::Associate) combinators.
-    /// Used for associations.
-    type Supply: IdSupply;
-    /// The type of the supply provided to [`Recover`](crate::combinator::Recover) combinators.
-    /// Used for diagnostics.
-    type ErrorSupply: IdSupply;
-}
-
 /// Methods blanket implemented for all implementors of [`Parser<'src, I, A, E>`].
 ///
 /// Enables combinator method chaining,
@@ -99,10 +86,10 @@ pub trait ParseEnvironment: 'static {
 /// - Unlike [`Parser`], this trait is not intended to be implemented directly.
 /// - New methods may be added to this trait *without* following semantic versioning.
 /// - Existing methods will only be modified in accordance with semantic versioning.
-pub trait ParserExt<'src, I: Input + ?Sized, A, E: ParseEnvironment = environment::Rich>:
+pub trait ParserExt<'src, I: Input + ?Sized, A, E: ParseEnvironment = environment::Minimal<environment::Unit>>:
     Parser<'src, I, A, E>
 {
-    /// Parses from the start of input to the end, converting the output to a top-level result.
+    /// Parses from the start of input to the end of input, converting the output to a top-level result.
     ///
     /// - [`Ok`] indicates a successful top-level parse, returning [`ParseArtifact`].
     /// - [`Err`] indicates a terminal parse failure ([`TerminalFailure`]).
@@ -125,7 +112,7 @@ pub trait ParserExt<'src, I: Input + ?Sized, A, E: ParseEnvironment = environmen
             .1
             .into_lifted()
     }
-    /// Checks from the start of input to the end, converting the output to a top-level result.
+    /// Checks from the start of input to the end of input, converting the output to a top-level result.
     ///
     /// - [`Ok`] indicates a successful top-level parse, which may contain diagnostics generated from recovery.
     /// - [`Err`] indicates a terminal parse failure ([`TerminalFailure`]).
@@ -205,7 +192,7 @@ pub trait ParserExt<'src, I: Input + ?Sized, A, E: ParseEnvironment = environmen
     /// Resulting parser produces `B` on success, where `B` is the return type of the closure.
     fn associate<F, B>(self, kind: impl Into<SyntaxKind>, closure: F) -> Associate<Self, F, A>
     where
-        F: Fn(<E::Supply as IdSupply>::Id, A) -> B,
+        F: Fn(<E::PrimarySupply as IdSupply>::Id, A) -> B,
         Self: Sized,
     {
         Associate::new(self, kind.into(), closure)
@@ -223,7 +210,7 @@ pub trait ParserExt<'src, I: Input + ?Sized, A, E: ParseEnvironment = environmen
         closure: F,
     ) -> Associate<Self, F, A>
     where
-        F: Fn(<E::Supply as IdSupply>::Id, A) -> B,
+        F: Fn(<E::PrimarySupply as IdSupply>::Id, A) -> B,
         Self: Sized,
     {
         Associate::new_as(name, self, kind.into(), closure)
@@ -292,7 +279,7 @@ pub trait ParserExt<'src, I: Input + ?Sized, A, E: ParseEnvironment = environmen
     fn try_map<F, B, Error>(self, closure: F) -> TryMap<Self, F, A>
     where
         F: Fn(A) -> Result<B, Error>,
-        Error: std::error::Error + 'static,
+        Error: Into<E::FailurePayload>,
         Self: Sized,
     {
         TryMap::new(self, closure)
@@ -340,7 +327,7 @@ pub trait ParserExt<'src, I: Input + ?Sized, A, E: ParseEnvironment = environmen
     where
         Self: Sized,
         R: Parser<'src, I, B, E>,
-        C: Fn(<E::ErrorSupply as IdSupply>::Id, B) -> A,
+        C: Fn(<E::SecondarySupply as IdSupply>::Id, B) -> A,
     {
         Recover::new(self, with, closure, kind)
     }
@@ -501,7 +488,7 @@ pub mod derived {
 }
 
 /// Convenience trait for [`.into_owned()`](Self::into_owned) method chaining.
-pub trait ParserIntoOwnedExt<'src, I: Input + ?Sized, A, E: ParseEnvironment = environment::Rich>:
+pub trait ParserIntoOwnedExt<'src, I: Input + ?Sized, A, E: ParseEnvironment = environment::Minimal<()>>:
     Parser<'src, I, &'src A, E>
 where
     A: ToOwned + ?Sized + 'src,

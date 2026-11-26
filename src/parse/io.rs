@@ -17,9 +17,9 @@ pub struct ParseStateData<'src, C, E: ParseEnvironment> {
     /// Indicates whether the parse state has encountered the end-of-input
     pub encountered_end: bool,
     /// Id supply for associations.
-    pub supply: E::Supply,
+    pub supply: E::PrimarySupply,
     /// Id supply for recovered errors/diagnostics.
-    pub error_supply: E::ErrorSupply,
+    pub error_supply: E::SecondarySupply,
     /// A reference-counted shared interner, allowing for clones to access the same structure.
     ///
     /// Direct usage is discouraged. The interning methods of [`GreenInterner`]
@@ -40,8 +40,8 @@ pub struct ParseStateData<'src, C, E: ParseEnvironment> {
 impl<'src, C, E: ParseEnvironment> Debug for ParseStateData<'src, C, E>
 where
     C: Debug,
-    <E as ParseEnvironment>::Supply: Debug,
-    <E as ParseEnvironment>::ErrorSupply: Debug,
+    <E as ParseEnvironment>::PrimarySupply: Debug,
+    <E as ParseEnvironment>::SecondarySupply: Debug,
 {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut debug = f.debug_struct("ParseState");
@@ -86,8 +86,8 @@ impl<'src, C, E: ParseEnvironment> ParseStateData<'src, C, E> {
             cursor: input.start(),
             encountered_end: false,
             interner: Rc::new(RefCell::new(GreenInterner::new())),
-            supply: <E as ParseEnvironment>::Supply::default(),
-            error_supply: <E as ParseEnvironment>::ErrorSupply::default(),
+            supply: <E as ParseEnvironment>::PrimarySupply::default(),
+            error_supply: <E as ParseEnvironment>::SecondarySupply::default(),
             recursive_state: RecursiveState::new(),
         }
     }
@@ -112,8 +112,8 @@ pub struct ParseOutput<A, E: ParseEnvironment> {
     pub ast: ParseOutcome<A, E::Failure>,
     /// The CST component, retaining construction information.
     pub cst: AssociatedGreenCst<
-        <E::Supply as IdSupply>::Id,
-        <E::ErrorSupply as IdSupply>::Id,
+        <E::PrimarySupply as IdSupply>::Id,
+        <E::SecondarySupply as IdSupply>::Id,
         E::Failure,
     >,
 }
@@ -252,8 +252,8 @@ pub struct TerminalFailureData<Id: Eq + Hash, EId: Eq + Hash, T> {
 }
 /// Alias over [`TerminalFailureData`] for more convenient usage.
 pub type TerminalFailure<E> = TerminalFailureData<
-    <<E as ParseEnvironment>::Supply as IdSupply>::Id,
-    <<E as ParseEnvironment>::ErrorSupply as IdSupply>::Id,
+    <<E as ParseEnvironment>::PrimarySupply as IdSupply>::Id,
+    <<E as ParseEnvironment>::SecondarySupply as IdSupply>::Id,
     <E as ParseEnvironment>::Failure,
 >;
 
@@ -264,8 +264,8 @@ pub type TerminalFailure<E> = TerminalFailureData<
 pub struct ParseArtifact<A, E: ParseEnvironment> {
     ast: A,
     cst: AssociatedGreenCst<
-        <E::Supply as IdSupply>::Id,
-        <E::ErrorSupply as IdSupply>::Id,
+        <E::PrimarySupply as IdSupply>::Id,
+        <E::SecondarySupply as IdSupply>::Id,
         E::Failure,
     >,
 }
@@ -354,8 +354,8 @@ impl<A, E: ParseEnvironment> ParseArtifact<A, E> {
     pub fn cst(
         &self,
     ) -> &AssociatedGreenCst<
-        <E::Supply as IdSupply>::Id,
-        <E::ErrorSupply as IdSupply>::Id,
+        <E::PrimarySupply as IdSupply>::Id,
+        <E::SecondarySupply as IdSupply>::Id,
         E::Failure,
     > {
         &self.cst
@@ -365,7 +365,7 @@ impl<A, E: ParseEnvironment> ParseArtifact<A, E> {
     /// To obtain both AST and CST components, use [`Self::into_parts`].
     pub fn into_cst(
         self,
-    ) -> AssociatedGreenCst<<E::Supply as IdSupply>::Id, <E::ErrorSupply as IdSupply>::Id, E::Failure>
+    ) -> AssociatedGreenCst<<E::PrimarySupply as IdSupply>::Id, <E::SecondarySupply as IdSupply>::Id, E::Failure>
     {
         self.cst
     }
@@ -380,8 +380,8 @@ impl<A, E: ParseEnvironment> ParseArtifact<A, E> {
     ) -> (
         A,
         AssociatedGreenCst<
-            <E::Supply as IdSupply>::Id,
-            <E::ErrorSupply as IdSupply>::Id,
+            <E::PrimarySupply as IdSupply>::Id,
+            <E::SecondarySupply as IdSupply>::Id,
             E::Failure,
         >,
     ) {

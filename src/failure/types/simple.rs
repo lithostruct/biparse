@@ -1,5 +1,6 @@
-use std::borrow::Cow;
+use std::{borrow::Cow, fmt::Debug};
 
+use either::Either;
 use thiserror::Error;
 
 use crate::{
@@ -40,9 +41,6 @@ pub enum SimpleKind {
     #[error("insufficient repetition")]
     InsufficientRepetition,
 
-    /// Custom failure.
-    #[error("{0}")]
-    Custom(String),
     /// Unknown failure.
     ///
     /// This typically results from compositing of distinct failure kinds.
@@ -78,28 +76,29 @@ impl From<UnboundedRecursion> for SimpleKind {
 /// Supplementary failure information is not retained.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Error)]
 #[error("{line_col} {kind}")]
-pub struct Simple {
+pub struct Simple<E> {
     /// The line-column position at which this failure occurred.
     pub line_col: LineColumn,
     /// The kind of failure. *Discards* payload information.
-    pub kind: SimpleKind,
+    #[source]
+    pub kind: Either<SimpleKind, E>,
     recursive_info: Vec<(LineColumn, UnboundedRecursion)>,
 }
-impl ParseFailure for Simple {
-    fn failure_at<I: Input + ?Sized>(input: &I, cursor: I::Cursor, kind: FailureKind<I>) -> Self {
+impl<E: Debug + Clone> ParseFailure<E> for Simple<E> {
+    fn native_at<I: Input + ?Sized>(input: &I, cursor: I::Cursor, kind: FailureKind<I>) -> Self {
         Simple {
-            kind: kind.into(),
+            kind: Either::Left(kind.into()),
             line_col: input.to_line_col(cursor),
             recursive_info: Vec::new(),
         }
     }
-    fn custom_failure_at<I: Input + ?Sized, E: std::error::Error>(
+    fn from_payload_at<I: Input + ?Sized>(
         input: &I,
         cursor: I::Cursor,
         error: E,
     ) -> Self {
         Simple {
-            kind: SimpleKind::Custom(error.to_string()),
+            kind: Either::Right(error),
             line_col: input.to_line_col(cursor),
             recursive_info: Vec::new(),
         }
@@ -115,32 +114,34 @@ impl ParseFailure for Simple {
         let kind = if !branches.is_empty()
             && branches
                 .windows(2)
-                .all(|slice| slice[0].kind == slice[1].kind)
+                .all(|slice| slice[0].kind.as_ref().is_left_and(|left_inner|
+                    slice[1].kind.as_ref().is_left_and(|right_inner| left_inner == right_inner)
+                ))
         {
             branches[0].kind.clone()
         } else {
-            SimpleKind::Unknown
+            Either::Left(SimpleKind::Unknown)
         };
 
         // We can short-circuit if the kind is not unbounded recursion.
         // This eliminates composites that don't solely consist of unbounded recursion failures.
-        if kind != SimpleKind::UnboundedRecursion {
-            return Simple {
+        match kind {
+            Either::Left(SimpleKind::UnboundedRecursion) => {
+                let mut recursive_info: Vec<(LineColumn, UnboundedRecursion)> = Vec::new();
+                for branch in branches {
+                    recursive_info.extend(branch.recursive_info);
+                }
+                Simple {
+                    kind,
+                    line_col,
+                    recursive_info,
+                }
+            }
+            _ => Simple {
                 kind,
                 line_col,
                 recursive_info: Vec::new(),
-            };
-        }
-
-        // Composites consisting solely of unbounded recursion failures.
-        let mut recursive_info: Vec<(LineColumn, UnboundedRecursion)> = Vec::new();
-        for branch in branches {
-            recursive_info.extend(branch.recursive_info);
-        }
-        Simple {
-            kind,
-            line_col,
-            recursive_info,
+            },
         }
     }
     fn supplement(self, _: Self) -> Self {
@@ -154,7 +155,7 @@ impl ParseFailure for Simple {
     ) -> Self {
         let line_col = input.to_line_col(cursor);
         Simple {
-            kind: SimpleKind::UnboundedRecursion,
+            kind: Either::Left(SimpleKind::UnboundedRecursion),
             recursive_info: vec![(line_col, info)],
             line_col,
         }

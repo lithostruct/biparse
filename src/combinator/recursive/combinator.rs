@@ -673,6 +673,7 @@ impl<'src, I: Input + ?Sized, A, E: ParseEnvironment, P: ?Sized> Parser<'src, I,
 where
     P: Parser<'src, I, A, E> + 'src,
     A: Clone + 'static,
+    E: 'static,
 {
     fn parse(
         &self,
@@ -719,7 +720,7 @@ where
             RecursiveInner::Unowned(_, weak) => weak.upgrade().map_or_else(
                 || {
                     // Parser dropped!
-                    let failure = E::Failure::failure_at(
+                    let failure = E::Failure::native_at(
                         input,
                         state.cursor,
                         FailureKind::DroppedParser {
@@ -750,7 +751,7 @@ where
             RecursiveInner::Unowned(_, weak) => weak.upgrade().map_or_else(
                 || {
                     // Parser dropped!
-                    let failure = E::Failure::failure_at(
+                    let failure = E::Failure::native_at(
                         input,
                         state.cursor,
                         FailureKind::DroppedParser {
@@ -785,7 +786,7 @@ where
         match self.inner.get() {
             Some(parser) => parser.parse(input, state),
             None => {
-                let failure = E::Failure::failure_at(
+                let failure = E::Failure::native_at(
                     input,
                     state.cursor,
                     FailureKind::UndefinedParser {
@@ -812,7 +813,7 @@ where
         match self.inner.get() {
             Some(parser) => parser.check(input, state),
             None => {
-                let failure = E::Failure::failure_at(
+                let failure = E::Failure::native_at(
                     input,
                     state.cursor,
                     FailureKind::UndefinedParser {

@@ -225,7 +225,11 @@ fn commit_within_many() {
     expect![[r#"
         (1, 16) expected:
               | └─ character ')'
-              | found: end of input at (1, 16)"#]]
+              | found: end of input at (1, 16)
+        supplemental diagnostics:
+            (1, 16) expected:
+                  | └─ character ')'
+                  | found: end of input at (1, 16)"#]]
     .assert_eq(
         &make_parser()
             .parse_all(TERMINAL)

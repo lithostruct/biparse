@@ -6,16 +6,22 @@ use crate::{combinator::RecursiveId, failure::ParseHint, input::Input};
 use std::{borrow::Cow, fmt::Debug, hash::Hash};
 
 /// Trait that [`Parser`](crate::parse::Parser) implementors interface with
-/// to construct owned failure payload values,
-/// arising from
-pub trait ParseFailure: Clone + Debug {
-    /// Constructs the failure value given its location and error information.
+/// to construct owned failure payload values.
+/// 
+/// It is recommended (but not mandatory) for a [`ParseFailure<E>`] implementor
+/// to implement [`Display`](std::fmt::Display) and/or [`Error`](std::fmt::Error)
+/// if the associated type `E` also implements them.
+pub trait ParseFailure<E>: Clone + Debug
+where
+    E: Clone + Debug,
+{
+    /// Constructs the native failure value given its location and error information.
     /// Information supplied need not be retained.
-    fn failure_at<I: Input + ?Sized>(input: &I, cursor: I::Cursor, kind: FailureKind<I>) -> Self;
+    fn native_at<I: Input + ?Sized>(input: &I, cursor: I::Cursor, kind: FailureKind<I>) -> Self;
 
-    /// Constructs the failure with a custom payload given its location and error information.
+    /// Constructs the failure with a user-specified payload given its location and error information.
     /// Information supplied need not be retained.
-    fn custom_failure_at<I: Input + ?Sized, E: std::error::Error + 'static>(
+    fn from_payload_at<I: Input + ?Sized>(
         input: &I,
         cursor: I::Cursor,
         payload: E,

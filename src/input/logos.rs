@@ -60,7 +60,7 @@ where
     /// to turn token references into string descriptors during diagnostic generation.
     ///
     /// Use [`LexerStream::new_via_debug`] to use the [`Debug`] trait instead,
-    /// or [`LexerStream::new_with_descriptor`] for a user-supplied closure.
+    /// or [`LexerStream::new_with_descriptor`] for a user-supplied function.
     pub fn new<'root>(source: &'root str, skipped_kind: impl Into<SyntaxKind>) -> Self
     where
         'root: 'src,
@@ -74,7 +74,7 @@ where
     /// to turn token references into string descriptors during diagnostic generation.
     ///
     /// Use [`LexerStream::new`] to use the [`Display`] trait instead,
-    /// or [`LexerStream::new_with_descriptor`] for a user-supplied closure.
+    /// or [`LexerStream::new_with_descriptor`] for a user-supplied function.
     pub fn new_via_debug<'root>(source: &'root str, skipped_kind: impl Into<SyntaxKind>) -> Self
     where
         'root: 'src,
@@ -83,7 +83,7 @@ where
         LexerStream::new_with_descriptor(source, skipped_kind, |token: &Token| format!("{token:?}"))
     }
     /// Creates a new `LexerStream` with a specified [`rowan::SyntaxKind`] for skipped source spans.
-    /// A closure is required to turn token references into string descriptors.
+    /// A function is required to turn token references into string descriptors.
     ///
     /// You may use convenience methods [`LexerStream::new`] or [`LexerStream::new_via_debug`]
     /// to delegate to the token type's [`Display`] and [`Debug`] implementations respectively.

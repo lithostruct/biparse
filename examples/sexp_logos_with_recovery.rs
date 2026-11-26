@@ -69,7 +69,7 @@ fn sexp_parser<'source, 'parse, E: ParseEnvironment>()
 -> impl Parser<'parse, LexerStream<'source, Kind>, SExp, E>
 where
     'source: 'parse,
-    E::ErrorSupply: IdSupply<Id = usize>,
+    E::SecondarySupply: IdSupply<Id = usize>,
 {
     let atom = just::<'parse, LexerStream<'source, Kind>, E, _>(WithText(Kind::Atom));
 

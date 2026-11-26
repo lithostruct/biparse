@@ -890,3 +890,58 @@ where
     })
 }
 ```
+
+And it works as you expect it to!
+
+<details>
+<summary><i>Click to expand.</i></summary>
+
+```rust,ignore
+let input = LexerStream::new_via_debug("(head (!ERROR ()) resume)", Kind::Whitespace);
+let result = sexp_parser::<environment::Rich>().parse_all(&input);
+let artifact = result.expect("recovery success!");
+
+assert_eq!(
+    *artifact.ast_only(),
+    SExp::List(vec![
+        SExp::Atom("head".to_string()),
+        SExp::Hole(0),
+        SExp::Atom("resume".to_string()),
+    ])
+);
+```
+
+</details>
+
+<details>
+<summary><i>Click to expand.</i></summary>
+
+```rust,ignore
+use expect_test::expect;
+
+let red_tree = artifact.cst().clone().canonize::<Kind>(Kind::Root);
+expect![[r#"
+    Root@0..25
+        List@0..25
+        LeftParen@0..1 "("
+        Atom@1..6
+            Atom@1..5 "head"
+            Whitespace@5..6 " "
+        Error@6..18
+            LeftParen@6..7 "("
+            Skipped@7..8 "!"
+            Skipped@8..13 "ERROR"
+            Whitespace@13..14 " "
+            LeftParen@14..15 "("
+            RightParen@15..16 ")"
+            RightParen@16..17 ")"
+            Whitespace@17..18 " "
+        Atom@18..24
+            Atom@18..24 "resume"
+        RightParen@24..25 ")"
+
+"#]]
+.assert_debug_eq(red_tree.tree());
+```
+
+</details>

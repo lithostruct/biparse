@@ -171,7 +171,7 @@ impl<'src, I: Input + ?Sized, A, B, E: ParseEnvironment, P, F> Parser<'src, I, B
     for Associate<P, F, A>
 where
     P: Parser<'src, I, A, E>,
-    F: Fn(<E::Supply as IdSupply>::Id, A) -> B,
+    F: Fn(<E::PrimarySupply as IdSupply>::Id, A) -> B,
 {
     fn parse(
         &self,

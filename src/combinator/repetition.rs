@@ -144,7 +144,7 @@ where
                 ParseOutcome::Success(element) => {
                     // If no progress made, fatal error.
                     if new_state.cursor <= state.cursor {
-                        let failure = E::Failure::failure_at(
+                        let failure = E::Failure::native_at(
                             input,
                             state.cursor,
                             FailureKind::NonGrowingRepetition {
@@ -173,7 +173,7 @@ where
                     // The check is inclusive here;
                     // eg. minimum_repetitions = 3 requires iteration (1-indexed) to > 3 for correctness.
                     let ast = if iteration <= self.minimum_repetitions {
-                        let supplemental = E::Failure::failure_at(
+                        let supplemental = E::Failure::native_at(
                             input,
                             new_state.cursor,
                             FailureKind::InsufficientRepetition {
@@ -226,7 +226,7 @@ where
             match new_output.ast {
                 ParseOutcome::Success(()) => {
                     if new_state.cursor <= state.cursor {
-                        let failure = E::Failure::failure_at(
+                        let failure = E::Failure::native_at(
                             input,
                             state.cursor,
                             FailureKind::NonGrowingRepetition {
@@ -254,7 +254,7 @@ where
                     // The check is inclusive here;
                     // eg. minimum_repetitions = 3 requires iteration (1-indexed) to > 3 for correctness.
                     let ast = if iteration <= self.minimum_repetitions {
-                        let supplemental = E::Failure::failure_at(
+                        let supplemental = E::Failure::native_at(
                             input,
                             new_state.cursor,
                             FailureKind::InsufficientRepetition {

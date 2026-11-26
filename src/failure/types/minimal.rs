@@ -1,3 +1,5 @@
+use std::fmt::Debug;
+
 use thiserror::Error;
 
 use crate::{
@@ -14,11 +16,11 @@ use crate::{
     }
 )]
 pub struct Minimal(Vec<(usize, UnboundedRecursion)>);
-impl ParseFailure for Minimal {
-    fn failure_at<I: Input + ?Sized>(_: &I, _: I::Cursor, _: FailureKind<I>) -> Self {
+impl<E: Debug + Clone> ParseFailure<E> for Minimal {
+    fn native_at<I: Input + ?Sized>(_: &I, _: I::Cursor, _: FailureKind<I>) -> Self {
         Minimal(Vec::new())
     }
-    fn custom_failure_at<I: Input + ?Sized, E: std::error::Error>(
+    fn from_payload_at<I: Input + ?Sized>(
         _: &I,
         _: I::Cursor,
         _: E,

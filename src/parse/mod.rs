@@ -10,4 +10,5 @@ mod io;
 pub use self::{
     io::*,
     parser_trait::{derived, *},
+    environment::ParseEnvironment,
 };

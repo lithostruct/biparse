@@ -178,7 +178,7 @@ impl<F, R, B, C> Recover<F, R, B, C> {
     where
         F: Parser<'src, I, A, E>,
         R: Parser<'src, I, B, E>,
-        C: Fn(<E::ErrorSupply as IdSupply>::Id, B) -> A,
+        C: Fn(<E::SecondarySupply as IdSupply>::Id, B) -> A,
     {
         let kind = kind.into();
         Recover {
@@ -195,7 +195,7 @@ impl<'src, I: Input + ?Sized, A, E: ParseEnvironment, B, F, R, C> Parser<'src, I
 where
     F: Parser<'src, I, A, E>,
     R: Parser<'src, I, B, E>,
-    C: Fn(<E::ErrorSupply as IdSupply>::Id, B) -> A,
+    C: Fn(<E::SecondarySupply as IdSupply>::Id, B) -> A,
 {
     fn parse(
         &self,
