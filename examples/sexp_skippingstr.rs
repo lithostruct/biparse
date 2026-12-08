@@ -99,29 +99,29 @@ fn main() {
         Root@0..19
           List@0..19
             LeftParen@0..1 "("
-            List@1..5
+            List@1..4
               LeftParen@1..2 "("
               Atom@2..3
                 Atom@2..3 "1"
               RightParen@3..4 ")"
-              Whitespace@4..5 " "
-            List@5..11
+            Whitespace@4..5 " "
+            List@5..10
               LeftParen@5..6 "("
-              Atom@6..8
+              Atom@6..7
                 Atom@6..7 "2"
-                Whitespace@7..8 " "
+              Whitespace@7..8 " "
               Atom@8..9
                 Atom@8..9 "3"
               RightParen@9..10 ")"
-              Whitespace@10..11 " "
+            Whitespace@10..11 " "
             List@11..18
               LeftParen@11..12 "("
-              Atom@12..14
+              Atom@12..13
                 Atom@12..13 "4"
-                Whitespace@13..14 " "
-              Atom@14..16
+              Whitespace@13..14 " "
+              Atom@14..15
                 Atom@14..15 "5"
-                Whitespace@15..16 " "
+              Whitespace@15..16 " "
               Atom@16..17
                 Atom@16..17 "6"
               RightParen@17..18 ")"

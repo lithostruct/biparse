@@ -507,37 +507,38 @@ use expect_test::expect;
 let red_tree = artifact.cst().clone().canonize::<Kind>(Kind::Root);
 expect![[r#"
     Root@0..19
-      List@0..19
+        List@0..19
         LeftParen@0..1 "("
-        List@1..5
-          LeftParen@1..2 "("
-          Atom@2..3
+        List@1..4
+            LeftParen@1..2 "("
+            Atom@2..3
             Atom@2..3 "1"
-          RightParen@3..4 ")"
-          Whitespace@4..5 " "
-        List@5..11
-          LeftParen@5..6 "("
-          Atom@6..8
+            RightParen@3..4 ")"
+        Whitespace@4..5 " "
+        List@5..10
+            LeftParen@5..6 "("
+            Atom@6..7
             Atom@6..7 "2"
             Whitespace@7..8 " "
-          Atom@8..9
+            Atom@8..9
             Atom@8..9 "3"
-          RightParen@9..10 ")"
-          Whitespace@10..11 " "
+            RightParen@9..10 ")"
+        Whitespace@10..11 " "
         List@11..18
-          LeftParen@11..12 "("
-          Atom@12..14
+            LeftParen@11..12 "("
+            Atom@12..13
             Atom@12..13 "4"
             Whitespace@13..14 " "
-          Atom@14..16
+            Atom@14..15
             Atom@14..15 "5"
             Whitespace@15..16 " "
-          Atom@16..17
+            Atom@16..17
             Atom@16..17 "6"
-          RightParen@17..18 ")"
+            RightParen@17..18 ")"
         RightParen@18..19 ")"
 
-"#]].assert_debug_eq(red_tree.tree());
+"#]]
+.assert_debug_eq(red_tree.tree());
 ```
 
 </details>
@@ -714,7 +715,7 @@ Despite the latter half of the top-level list item being well-formed, resuming p
 This means that:
 - The error recovery strategy described here relies on balanced delimiters. We don't exactly have much else to go off of.
 - The strategy needs to account for and ignore *well-balanced* parentheses pairs within the recovery region.
-- Hence, parse failure is only committed to *if and only if* a corresponding closing parenthesis is not found when producing a list.
+- Hence, parse failure is committed to *if and only if* a corresponding closing parenthesis is not found when producing a list.
 
 ### Approach
 
@@ -924,10 +925,10 @@ expect![[r#"
     Root@0..25
         List@0..25
         LeftParen@0..1 "("
-        Atom@1..6
+        Atom@1..5
             Atom@1..5 "head"
-            Whitespace@5..6 " "
-        Error@6..18
+        Whitespace@5..6 " "
+        Error@6..17
             LeftParen@6..7 "("
             Skipped@7..8 "!"
             Skipped@8..13 "ERROR"
@@ -935,7 +936,7 @@ expect![[r#"
             LeftParen@14..15 "("
             RightParen@15..16 ")"
             RightParen@16..17 ")"
-            Whitespace@17..18 " "
+        Whitespace@17..18 " "
         Atom@18..24
             Atom@18..24 "resume"
         RightParen@24..25 ")"

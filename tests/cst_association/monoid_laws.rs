@@ -82,7 +82,7 @@ proptest! {
             .map(|(id, path)| (id, cst.forest().search(&path).unwrap()))
             .collect();
 
-        let parented = cst.attach_parent(SyntaxKind(u), &mut interner);
+        let parented = cst.attach_parent_for(.., SyntaxKind(u), &mut interner);
         let parented_mapping : im::OrdMap<_, _> = parented.associations().clone().into_iter()
             .map(|(id, path)| (id, parented.forest().search(&path).unwrap()))
             .collect();

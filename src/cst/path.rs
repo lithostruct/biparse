@@ -10,8 +10,10 @@ use crate::green::GreenElement;
 
 /// The path through a forest of CST nodes.
 ///
-/// Not recommended for direct use. Use [`AssociatedGreenCst`](crate::cst::AssociatedGreenCst)
-/// or [`AssociatedRedCst`](crate::cst::AssociatedRedCst) where possible instead.
+/// Direct use is not recommended.
+/// 
+/// Use methods on [`AssociatedGreenCst`](crate::cst::AssociatedGreenCst)
+/// or [`AssociatedRedCst`](crate::cst::AssociatedRedCst) where applicable instead.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct CstPath(usize, VecDeque<usize>);
 impl CstPath {
@@ -40,19 +42,24 @@ impl CstPath {
         self.0 += width;
     }
 
-    /// Borrows the components of `CstPath`.
+    /// Borrows the components of [`CstPath`].
     pub const fn as_parts(&self) -> (usize, &VecDeque<usize>) {
         (self.0, &self.1)
     }
-    /// Deconstructs and returns the components of `CstPath`.
+    /// Deconstructs and returns the components of [`CstPath`].
     pub fn into_parts(self) -> (usize, VecDeque<usize>) {
         (self.0, self.1)
     }
-    /// Constructs and returns a `CstPath` from its components.
+    /// Constructs and returns a [`CstPath`] from its components.
+    /// 
+    /// # Note on Invariants
     ///
     /// This method bypasses the construction invariants that [`AssociatedGreenCst`](crate::cst::AssociatedGreenCst)
     /// enforces and relies upon.
+    /// 
     /// Direct use is not recommended.
+    /// Failure to abide by [`AssociatedGreenCst`](crate::cst::AssociatedGreenCst) preconditions
+    /// may result in panicking behaviour in path-manipulating methods.
     pub fn from_parts(root_index: usize, subpath: VecDeque<usize>) -> Self {
         CstPath(root_index, subpath)
     }
@@ -99,7 +106,7 @@ pub enum PathfindError {
     },
 }
 
-/// Implementation that allows for the index-based `CstPath` to identify a specific node within this forest.
+/// Implementation that allows for the index-based [`CstPath`] to identify a specific node within this forest.
 pub trait Pathfind {
     /// The output type associated with the search operation.
     type Output;

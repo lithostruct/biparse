@@ -70,10 +70,11 @@ impl SExp {
                 if let Some(supply) = supply {
                     let fresh_id = supply.next_id();
                     forest
-                        .associate_new_parent(*kind, fresh_id, interner)
+                        .attach_parent_for(.., *kind, interner)
+                        .associate_root_at(0, fresh_id)
                         .diagnose_root_at(0, fresh_id, ())
                 } else {
-                    forest.attach_parent(*kind, interner)
+                    forest.attach_parent_for(.., *kind, interner)
                 }
             }
         }

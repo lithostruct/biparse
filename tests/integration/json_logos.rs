@@ -372,7 +372,7 @@ fn json_array() {
               RawText@12..15 "\"c\""
             Comma@15..16 ","
             Whitespace@16..17 " "
-            Array@17..25
+            Array@17..24
               LeftBracket@17..18 "["
               Number@18..19 "1"
               Comma@19..20 ","
@@ -380,7 +380,7 @@ fn json_array() {
               Comma@21..22 ","
               Number@22..23 "3"
               RightBracket@23..24 "]"
-              Whitespace@24..25 " "
+            Whitespace@24..25 " "
             RightBracket@25..26 "]"
 
     "#]]
@@ -454,7 +454,7 @@ fn package_data() {
     assert_eq!(tree.text(), data.source());
     expect![[r#"
         Root@0..143
-          Object@0..143
+          Object@0..142
             LeftBrace@0..1 "{"
             Whitespace@1..6 "\n    "
             Pair@6..23
@@ -474,12 +474,12 @@ fn package_data() {
               Number@40..41 "0"
             Comma@41..42 ","
             Whitespace@42..47 "\n    "
-            Pair@47..141
+            Pair@47..140
               String@47..57
                 RawText@47..57 "\"features\""
               Colon@57..58 ":"
               Whitespace@58..59 " "
-              Array@59..141
+              Array@59..140
                 LeftBracket@59..60 "["
                 Whitespace@60..69 "\n        "
                 String@69..80
@@ -490,22 +490,22 @@ fn package_data() {
                   RawText@90..98 "\"forest\""
                 Comma@98..99 ","
                 Whitespace@99..108 "\n        "
-                Object@108..139
+                Object@108..134
                   LeftBrace@108..109 "{"
                   Whitespace@109..110 " "
-                  Pair@110..133
+                  Pair@110..132
                     String@110..126
                       RawText@110..126 "\"left_recursive\""
                     Colon@126..127 ":"
                     Whitespace@127..128 " "
                     True@128..132 "true"
-                    Whitespace@132..133 " "
+                  Whitespace@132..133 " "
                   RightBrace@133..134 "}"
-                  Whitespace@134..139 "\n    "
+                Whitespace@134..139 "\n    "
                 RightBracket@139..140 "]"
-                Whitespace@140..141 "\n"
+            Whitespace@140..141 "\n"
             RightBrace@141..142 "}"
-            Whitespace@142..143 "\n"
+          Whitespace@142..143 "\n"
 
     "#]]
     .assert_debug_eq(&tree);

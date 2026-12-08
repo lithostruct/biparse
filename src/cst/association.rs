@@ -1,4 +1,4 @@
-use std::{fmt::Debug, hash::Hash};
+use std::{fmt::Debug, hash::Hash, ops::Range};
 
 use derive_more::{Deref, DerefMut, Into};
 
@@ -66,15 +66,36 @@ where
         });
         AssociationTable { inner: merged }
     }
-    /// Updates all paths to be prepended by a new parent, which takes the whole forest as children.
-    pub fn with_new_parent(mut self, at_index: usize) -> Self {
-        self.inner
-            .iter_mut()
-            .map(|(_, path)| {
-                path.with_new_parent_mut(at_index);
-            })
-            .for_each(drop);
-        self
+    /// Updates all paths to be prepended by a new parent, which takes the given range as children.
+    /// Excluded items will remain as siblings to the new node produced.
+    /// 
+    /// If `range.start > range.end`, returns `self` as-is.
+    /// `range.start == range.end` instead inserts a node with no children.
+    pub fn with_new_parent(self, range: Range<usize>) -> Self {
+        let Range {start, end} = range;
+        if start > end {
+            return self;
+        };
+        AssociationTable {
+            inner: self.inner
+                .into_iter()
+                .map(|(key, path)| {
+                    let head = path.as_parts().0;
+                    let new_path = if head < start {
+                        // Unchanged.
+                        path
+                    } else if head < end {
+                        // Subtract head, then prepend.
+                        let (head, rest) = path.into_parts();
+                        CstPath::from_parts(head - start, rest).with_new_parent(start)
+                    } else {
+                        // Reposition head.
+                        let (head, rest) = path.into_parts();
+                        CstPath::from_parts(head - end + start + 1, rest)
+                    };
+                    (key, new_path)
+                }).collect()
+        }
     }
 }
 
@@ -141,14 +162,35 @@ where
         });
         DiagnosticsTable { inner: merged }
     }
-    /// Updates all paths to be prepended by a new parent, which takes the whole forest as children.
-    pub fn with_new_parent(mut self, at_index: usize) -> Self {
-        self.inner
-            .iter_mut()
-            .map(|(_, path)| {
-                path.1.with_new_parent_mut(at_index);
-            })
-            .for_each(drop);
-        self
+    /// Updates all paths to be prepended by a new parent, which takes the given range as children.
+    /// Excluded items will remain as siblings to the new node produced.
+    /// 
+    /// If `range.start > range.end`, returns `self` as-is.
+    /// `range.start == range.end` instead inserts a node with no children.
+    pub fn with_new_parent(self, range: Range<usize>) -> Self {
+        let Range {start, end} = range;
+        if start > end {
+            return self;
+        };
+        DiagnosticsTable {
+            inner: self.inner
+                .into_iter()
+                .map(|(key, (error, path))| {
+                    let head = path.as_parts().0;
+                    let new_path = if head < start {
+                        // Unchanged.
+                        path
+                    } else if head < end {
+                        // Subtract head, then prepend.
+                        let (head, rest) = path.into_parts();
+                        CstPath::from_parts(head - start, rest).with_new_parent(start)
+                    } else {
+                        // Reposition head.
+                        let (head, rest) = path.into_parts();
+                        CstPath::from_parts(head - end + start + 1, rest)
+                    };
+                    (key, (error, new_path))
+                }).collect()
+        }
     }
 }

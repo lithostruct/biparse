@@ -138,10 +138,10 @@ fn main() {
         Root@0..25
           List@0..25
             LeftParen@0..1 "("
-            Atom@1..6
+            Atom@1..5
               Atom@1..5 "head"
-              Whitespace@5..6 " "
-            Error@6..18
+            Whitespace@5..6 " "
+            Error@6..17
               LeftParen@6..7 "("
               Skipped@7..8 "!"
               Skipped@8..13 "ERROR"
@@ -149,7 +149,7 @@ fn main() {
               LeftParen@14..15 "("
               RightParen@15..16 ")"
               RightParen@16..17 ")"
-              Whitespace@17..18 " "
+            Whitespace@17..18 " "
             Atom@18..24
               Atom@18..24 "resume"
             RightParen@24..25 ")"
