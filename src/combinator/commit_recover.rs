@@ -221,11 +221,14 @@ where
                     output
                         .cst
                         .merge_with(recovery_output.cst)
-                        .diagnose_new_parent(self.kind, error_id.clone(), failure, interner,
-                            input.skipped_trivia_kind().map_or(
-                                vec![], 
-                                |inner| vec![inner],
-                            )
+                        .diagnose_new_parent(
+                            self.kind,
+                            error_id.clone(),
+                            failure,
+                            interner,
+                            input
+                                .skipped_trivia_kind()
+                                .map_or(vec![], |inner| vec![inner]),
                         )
                 });
                 let recovery_payload = (self.closure)(error_id, recovery_success);

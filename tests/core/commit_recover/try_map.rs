@@ -21,13 +21,9 @@ fn parser_u16<'src>() -> impl Parser<'src, str, u16, CustomEnv> {
 
 #[test]
 fn try_map_u16() {
-    parser_u16()
-        .parse_all("324")
-        .expect("Successful parse!");
+    parser_u16().parse_all("324").expect("Successful parse!");
 
-    parser_u16()
-        .parse_all("unexpected")
-        .expect_err("No parse!");
+    parser_u16().parse_all("unexpected").expect_err("No parse!");
     parser_u16()
         .parse_all("123456789")
         .expect_err("Conversion fail!");

@@ -365,8 +365,11 @@ impl<A, E: ParseEnvironment> ParseArtifact<A, E> {
     /// To obtain both AST and CST components, use [`Self::into_parts`].
     pub fn into_cst(
         self,
-    ) -> AssociatedGreenCst<<E::PrimarySupply as IdSupply>::Id, <E::SecondarySupply as IdSupply>::Id, E::Failure>
-    {
+    ) -> AssociatedGreenCst<
+        <E::PrimarySupply as IdSupply>::Id,
+        <E::SecondarySupply as IdSupply>::Id,
+        E::Failure,
+    > {
         self.cst
     }
 

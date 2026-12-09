@@ -1,7 +1,6 @@
 use std::{num::ParseIntError, str::FromStr};
 
 use biparse::{cst::IdSupply, green::GreenInterner, input::str::SkippingStr, prelude::*};
-use derive_more::Display;
 use expect_test::expect;
 use indoc::indoc;
 use proptest::{arbitrary::any, proptest, strategy::Strategy};
@@ -53,11 +52,26 @@ impl SExp {
         }
     }
     /// Converts `self` to an associated green tree.
+    ///
+    /// This method assumes all tokens are meaningful and should not be excluded from parent attachment.
+    /// To speficy a trivia policy, use [`Self::to_cst_with`].
     pub fn to_cst(
         &self,
         interner: &mut GreenInterner,
         supply: &mut Option<usize>,
     ) -> AssociatedGreenCst<usize, usize, ()> {
+        self.to_cst_with(std::iter::empty(), interner, supply)
+    }
+    /// Converts `self` to an associated green tree.
+    ///
+    /// A trivia policy `skipped_kinds` is required, which excludes eligible tokens or nodes from parent attachment.
+    pub fn to_cst_with(
+        &self,
+        skipped_kinds: impl IntoIterator<Item = SyntaxKind>,
+        interner: &mut GreenInterner,
+        supply: &mut Option<usize>,
+    ) -> AssociatedGreenCst<usize, usize, ()> {
+        let skipped_kinds: im::HashSet<SyntaxKind> = skipped_kinds.into_iter().collect();
         match self {
             SExp::Symbol(s) => {
                 let token = interner.token(SyntaxKind(0), s);
@@ -65,12 +79,12 @@ impl SExp {
             }
             SExp::List(kind, sexps) => {
                 let forest = sexps.iter().fold(AssociatedGreenCst::new(), |acc, child| {
-                    acc.merge_with(child.to_cst(interner, supply))
+                    acc.merge_with(child.to_cst_with(skipped_kinds.clone(), interner, supply))
                 });
                 if let Some(supply) = supply {
                     let fresh_id = supply.next_id();
                     forest
-                        .attach_parent_for(.., *kind, interner)
+                        .attach_parent(*kind, interner, skipped_kinds)
                         .associate_root_at(0, fresh_id)
                         .diagnose_root_at(0, fresh_id, ())
                 } else {
@@ -105,7 +119,9 @@ impl SExp {
             just((SyntaxKind(2), regex::Regex::new(r":[0-9]+").unwrap()))
                 .try_map(|s: &str| {
                     if s == ":65535" {
-                        Err(ParseSExpError::InvalidData("invalid value of node SyntaxKind 'u16::MAX'"))
+                        Err(ParseSExpError::InvalidData(
+                            "invalid value of node SyntaxKind 'u16::MAX'",
+                        ))
                     } else {
                         // need to trim colon before try-mapping onto u16.
                         Ok(&s[1..])

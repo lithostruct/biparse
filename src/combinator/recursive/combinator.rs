@@ -20,6 +20,11 @@ use crate::{
 
 use arcstr::ArcStr;
 
+/// The red-zone threshold for [`stacker::maybe_grow`], in kibibytes.
+const RED_ZONE: usize = 256;
+/// The allocation chunk size for [`stacker::maybe_grow`], in kibibytes.
+const CHUNK_SIZE: usize = 4 * 1024;
+
 // The following structures are basically copied from `chumsky`'s approach to their `Recursive` combinator.
 
 /// The type of recursive combinators and constructs.
@@ -532,7 +537,11 @@ macro_rules! recompute {
 
         // Check if the initial sprout encountered failures.
         // If yes, there is no point in seed growing, and the failure should be propagated.
-        let (mut sprout_state, mut sprout_output) = parser.$method(input, seed_state);
+        let (mut sprout_state, mut sprout_output) = stacker::maybe_grow(
+            RED_ZONE * 1024,
+            CHUNK_SIZE * 1024,
+            || parser.$method(input, seed_state)
+        );
         match &sprout_output.ast {
             ParseOutcome::Speculative(failure)
             | ParseOutcome::Committed(failure) => {
@@ -586,8 +595,11 @@ macro_rules! recompute {
                 recursive_state: rec_seed_state.recursive_state.clone(),
                 ..state.clone()
             };
-            let (next_sprout_state, next_sprout_result) =
-                parser.$method(input, current_state);
+            let (next_sprout_state, next_sprout_result) = stacker::maybe_grow(
+                RED_ZONE * 1024,
+                CHUNK_SIZE * 1024,
+                || parser.$method(input, current_state)
+            );
 
             match &next_sprout_result.ast {
                 ParseOutcome::Success(_) => {

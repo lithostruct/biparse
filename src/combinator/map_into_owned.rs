@@ -156,9 +156,11 @@ where
         let new_ast = match output.ast {
             ParseOutcome::Success(success) => match (self.closure)(success) {
                 Ok(payload) => ParseOutcome::Success(payload),
-                Err(payload) => {
-                    ParseOutcome::Committed(E::Failure::from_payload_at(input, state.cursor, payload.into()))
-                }
+                Err(payload) => ParseOutcome::Committed(E::Failure::from_payload_at(
+                    input,
+                    state.cursor,
+                    payload.into(),
+                )),
             },
             ParseOutcome::Speculative(_) | ParseOutcome::Committed(_) | ParseOutcome::Fatal(_) => {
                 output.ast.map(|_| unreachable!() as B)

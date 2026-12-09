@@ -92,11 +92,7 @@ impl<E: Debug + Clone> ParseFailure<E> for Simple<E> {
             recursive_info: Vec::new(),
         }
     }
-    fn from_payload_at<I: Input + ?Sized>(
-        input: &I,
-        cursor: I::Cursor,
-        error: E,
-    ) -> Self {
+    fn from_payload_at<I: Input + ?Sized>(input: &I, cursor: I::Cursor, error: E) -> Self {
         Simple {
             kind: Either::Right(error),
             line_col: input.to_line_col(cursor),
@@ -112,12 +108,14 @@ impl<E: Debug + Clone> ParseFailure<E> for Simple<E> {
         let branches = branches.into_iter().collect::<Vec<_>>();
 
         let kind = if !branches.is_empty()
-            && branches
-                .windows(2)
-                .all(|slice| slice[0].kind.as_ref().is_left_and(|left_inner|
-                    slice[1].kind.as_ref().is_left_and(|right_inner| left_inner == right_inner)
-                ))
-        {
+            && branches.windows(2).all(|slice| {
+                slice[0].kind.as_ref().is_left_and(|left_inner| {
+                    slice[1]
+                        .kind
+                        .as_ref()
+                        .is_left_and(|right_inner| left_inner == right_inner)
+                })
+            }) {
             branches[0].kind.clone()
         } else {
             Either::Left(SimpleKind::Unknown)

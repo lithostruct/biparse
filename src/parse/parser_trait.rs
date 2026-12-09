@@ -8,7 +8,13 @@ use crate::{
     combinator::{
         As, Associate, Commit, Fatal, IntoOwned, Map, Node, Or, Recover, Repetition, Success, Then,
         TryMap, end, success,
-    }, cst::IdSupply, input::Input, parse::{ParseArtifact, ParseOutput, ParseStateData, TerminalFailure, environment::{self, ParseEnvironment}},
+    },
+    cst::IdSupply,
+    input::Input,
+    parse::{
+        ParseArtifact, ParseOutput, ParseStateData, TerminalFailure,
+        environment::{self, ParseEnvironment},
+    },
 };
 
 /// Type alias over [`ParseStateData`] which provides more straightforward type arguments for usage in [`Parser`] implementors.
@@ -38,7 +44,13 @@ pub type ParseState<'src, I, E: ParseEnvironment> = ParseStateData<'src, <I as I
 /// The lifetime of the parser is used for zero-copy output. The input is bound by the lifetime,
 /// and returned values or parser state may take advantage of this to borrow tokens or slices of the input and hold on to them,
 /// if the input supports this.
-pub trait Parser<'src, I: Input + ?Sized, A, E: ParseEnvironment = environment::Minimal<environment::Unit>> {
+pub trait Parser<
+    'src,
+    I: Input + ?Sized,
+    A,
+    E: ParseEnvironment = environment::Minimal<environment::Unit>,
+>
+{
     /// Parse the input from the given state, returning a result state and output.
     fn parse(
         &self,
@@ -86,8 +98,12 @@ pub trait Parser<'src, I: Input + ?Sized, A, E: ParseEnvironment = environment::
 /// - Unlike [`Parser`], this trait is not intended to be implemented directly.
 /// - New methods may be added to this trait *without* following semantic versioning.
 /// - Existing methods will only be modified in accordance with semantic versioning.
-pub trait ParserExt<'src, I: Input + ?Sized, A, E: ParseEnvironment = environment::Minimal<environment::Unit>>:
-    Parser<'src, I, A, E>
+pub trait ParserExt<
+    'src,
+    I: Input + ?Sized,
+    A,
+    E: ParseEnvironment = environment::Minimal<environment::Unit>,
+>: Parser<'src, I, A, E>
 {
     /// Parses from the start of input to the end of input, converting the output to a top-level result.
     ///
@@ -107,7 +123,8 @@ pub trait ParserExt<'src, I: Input + ?Sized, A, E: ParseEnvironment = environmen
         //     },
         //     Err(_) => todo!(),
         // }
-        self.commit().then_ignore(end().commit())
+        self.commit()
+            .then_ignore(end().commit())
             .parse(input, ParseState::<I, E>::new(input))
             .1
             .into_lifted()
@@ -117,7 +134,8 @@ pub trait ParserExt<'src, I: Input + ?Sized, A, E: ParseEnvironment = environmen
     /// - [`Ok`] indicates a successful top-level parse, which may contain diagnostics generated from recovery.
     /// - [`Err`] indicates a terminal parse failure ([`TerminalFailure`]).
     fn check_all(&self, input: &'src I) -> Result<ParseArtifact<(), E>, TerminalFailure<E>> {
-        self.commit().then_ignore(end().commit())
+        self.commit()
+            .then_ignore(end().commit())
             .check(input, ParseState::<I, E>::new(input))
             .1
             .into_lifted()
@@ -488,9 +506,12 @@ pub mod derived {
 }
 
 /// Convenience trait for [`.into_owned()`](Self::into_owned) method chaining.
-pub trait ParserIntoOwnedExt<'src, I: Input + ?Sized, A, E: ParseEnvironment = environment::Minimal<()>>:
-    Parser<'src, I, &'src A, E>
-where
+pub trait ParserIntoOwnedExt<
+    'src,
+    I: Input + ?Sized,
+    A,
+    E: ParseEnvironment = environment::Minimal<()>,
+>: Parser<'src, I, &'src A, E> where
     A: ToOwned + ?Sized + 'src,
 {
     /// Chains `self` by transforming an AST payload reference into owned data.

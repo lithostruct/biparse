@@ -62,15 +62,15 @@ where
         match &output.ast {
             ParseOutcome::Success(_) => {
                 // Take the CST forest and prepend the new predecessor.
-                let new_cst =
-                    state.with_interner(|interner|
-                        output.cst.attach_parent(self.kind, interner, 
-                            input.skipped_trivia_kind().map_or(
-                                vec![], 
-                                |inner| vec![inner],
-                            )
-                        )
-                    );
+                let new_cst = state.with_interner(|interner| {
+                    output.cst.attach_parent(
+                        self.kind,
+                        interner,
+                        input
+                            .skipped_trivia_kind()
+                            .map_or(vec![], |inner| vec![inner]),
+                    )
+                });
                 (
                     state,
                     ParseOutput {
@@ -94,14 +94,15 @@ where
         match &output.ast {
             ParseOutcome::Success(_) => {
                 // Take the CST forest and prepend the new predecessor.
-                let new_cst =
-                    state.with_interner(|interner|
-                        output.cst.attach_parent(self.kind, interner, 
-                            input.skipped_trivia_kind().map_or(
-                                vec![], 
-                                |inner| vec![inner],
-                            )
-                        ));
+                let new_cst = state.with_interner(|interner| {
+                    output.cst.attach_parent(
+                        self.kind,
+                        interner,
+                        input
+                            .skipped_trivia_kind()
+                            .map_or(vec![], |inner| vec![inner]),
+                    )
+                });
                 (
                     state,
                     ParseOutput {
@@ -197,13 +198,13 @@ where
                 let fresh_id = state.supply.next_id();
                 // Take the CST forest and prepend + associate the new parent.
                 let new_cst = state.with_interner(|interner| {
-                    output
-                        .cst
-                        .associate_new_parent(self.kind, fresh_id.clone(), interner,
-                            input.skipped_trivia_kind().map_or(
-                                vec![], 
-                                |inner| vec![inner],
-                        )
+                    output.cst.associate_new_parent(
+                        self.kind,
+                        fresh_id.clone(),
+                        interner,
+                        input
+                            .skipped_trivia_kind()
+                            .map_or(vec![], |inner| vec![inner]),
                     )
                 });
 
@@ -240,13 +241,12 @@ where
             ParseOutcome::Success(_) => {
                 // Take the CST forest and prepend the new predecessor.
                 let new_cst = state.with_interner(|interner| {
-                    output
-                        .cst
-                        .attach_parent(self.kind, interner,
-                            input.skipped_trivia_kind().map_or(
-                                vec![], 
-                                |inner| vec![inner],
-                        )
+                    output.cst.attach_parent(
+                        self.kind,
+                        interner,
+                        input
+                            .skipped_trivia_kind()
+                            .map_or(vec![], |inner| vec![inner]),
                     )
                 });
                 (

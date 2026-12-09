@@ -8,7 +8,7 @@ pub mod environment;
 mod io;
 
 pub use self::{
+    environment::ParseEnvironment,
     io::*,
     parser_trait::{derived, *},
-    environment::ParseEnvironment,
 };

@@ -1,4 +1,9 @@
-use std::{borrow::Cow, error::Error, fmt::{Debug, Display}, hash::Hash};
+use std::{
+    borrow::Cow,
+    error::Error,
+    fmt::{Debug, Display},
+    hash::Hash,
+};
 
 use thiserror::Error;
 
@@ -137,14 +142,16 @@ pub struct Rich<E> {
     pub supplemental: Vec<Self>,
 }
 impl<E: Display> Display for Rich<E> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {        
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let prefix_length = self.position.to_string().len();
         let prefix = " ".repeat(prefix_length - 1) + "| ";
         let kind = indent::indent_with(prefix, self.kind.to_string());
-        
+
         let supplemental = if !self.supplemental.is_empty() {
-            format!("\nsupplemental diagnostics:{}",
-                self.supplemental.iter()
+            format!(
+                "\nsupplemental diagnostics:{}",
+                self.supplemental
+                    .iter()
                     .map(|inner| {
                         let mut inner_str = inner.to_string();
                         inner_str.insert(0, '\n');
@@ -152,7 +159,9 @@ impl<E: Display> Display for Rich<E> {
                     })
                     .collect::<String>()
             )
-        } else { String::new() };
+        } else {
+            String::new()
+        };
 
         write!(f, "{} {kind}{supplemental}", self.position)
     }
@@ -191,11 +200,7 @@ impl<E: Debug + Clone> ParseFailure<E> for Rich<E> {
         }
     }
 
-    fn from_payload_at<I: Input + ?Sized>(
-        input: &I,
-        cursor: I::Cursor,
-        payload: E,
-    ) -> Self {
+    fn from_payload_at<I: Input + ?Sized>(input: &I, cursor: I::Cursor, payload: E) -> Self {
         Self {
             position: input.to_line_col(cursor),
             byte_offset: input.byte_offset(cursor),

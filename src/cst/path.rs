@@ -11,7 +11,7 @@ use crate::green::GreenElement;
 /// The path through a forest of CST nodes.
 ///
 /// Direct use is not recommended.
-/// 
+///
 /// Use methods on [`AssociatedGreenCst`](crate::cst::AssociatedGreenCst)
 /// or [`AssociatedRedCst`](crate::cst::AssociatedRedCst) where applicable instead.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -51,12 +51,12 @@ impl CstPath {
         (self.0, self.1)
     }
     /// Constructs and returns a [`CstPath`] from its components.
-    /// 
+    ///
     /// # Note on Invariants
     ///
     /// This method bypasses the construction invariants that [`AssociatedGreenCst`](crate::cst::AssociatedGreenCst)
     /// enforces and relies upon.
-    /// 
+    ///
     /// Direct use is not recommended.
     /// Failure to abide by [`AssociatedGreenCst`](crate::cst::AssociatedGreenCst) preconditions
     /// may result in panicking behaviour in path-manipulating methods.

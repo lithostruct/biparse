@@ -1,4 +1,9 @@
-use std::{cmp::Ordering, fmt::Debug, hash::Hash, ops::{Bound, Range, RangeBounds}};
+use std::{
+    cmp::Ordering,
+    fmt::Debug,
+    hash::Hash,
+    ops::{Bound, Range, RangeBounds},
+};
 
 use rowan::{GreenNode, Language, NodeOrToken, SyntaxKind, SyntaxNode};
 
@@ -12,10 +17,13 @@ use crate::{
 };
 
 /// Normalizes the bounds provided, returning a start-inclusive, end-exclusive [`Range`].
-/// 
+///
 /// If the bounds provided are such that `start > end`, returns [`Option::None`].
 #[inline]
-pub(crate) fn normalize_bounds(range: impl RangeBounds<usize>, container_width: usize) -> Result<Range<usize>, Range<usize>> {
+pub(crate) fn normalize_bounds(
+    range: impl RangeBounds<usize>,
+    container_width: usize,
+) -> Result<Range<usize>, Range<usize>> {
     let start = match range.start_bound() {
         Bound::Included(start) => *start,
         Bound::Excluded(start) => start.saturating_add(1),
@@ -25,7 +33,8 @@ pub(crate) fn normalize_bounds(range: impl RangeBounds<usize>, container_width: 
         Bound::Included(end) => end.saturating_add(1),
         Bound::Excluded(end) => *end,
         Bound::Unbounded => usize::MAX,
-    }.min(container_width);
+    }
+    .min(container_width);
 
     if start <= end {
         Ok(start..end)
@@ -255,7 +264,9 @@ where
         let merged_associations = self
             .associations
             .merge_with(rhs.associations, self.forest.len());
-        let merged_diagnostics = self.diagnostics.merge_with(rhs.diagnostics, self.forest.len());
+        let merged_diagnostics = self
+            .diagnostics
+            .merge_with(rhs.diagnostics, self.forest.len());
         let merged_forest = self.forest + rhs.forest;
         AssociatedGreenCst {
             forest: merged_forest,
@@ -263,43 +274,65 @@ where
             diagnostics: merged_diagnostics,
         }
     }
-    
+
     /// Produces the range that selects the useful subforest, excluding trivia tokens or nodes from either end of the forest.
-    /// 
+    ///
+    /// If the entire forest is considered to contain no useful subforests, `0..0` is selected.
+    ///
     /// Used primarily for [`Self::attach_parent`] and derived methods.
-    pub fn select(&self, skipped_kind: impl IntoIterator<Item = SyntaxKind>) -> Range<usize> {
+    pub fn select(&self, skipped_kinds: impl IntoIterator<Item = SyntaxKind>) -> Range<usize> {
         let mut range = 0..self.forest.len();
-        let to_skip : im::HashSet<SyntaxKind> = skipped_kind.into_iter().collect();
+        let to_skip: im::HashSet<SyntaxKind> = skipped_kinds.into_iter().collect();
+        while range.start < range.end && range.end != 0 {
+            if to_skip.contains(&self.forest[range.end - 1].kind()) {
+                range.end -= 1;
+                continue;
+            } else {
+                break;
+            }
+        }
         while range.start < range.end {
             if to_skip.contains(&self.forest[range.start].kind()) {
                 range.start += 1;
                 continue;
-            } else if range.end != 0 && to_skip.contains(&self.forest[range.end - 1].kind()) {
-                range.end -= 1;
-                continue;
-            } else { break }
+            } else {
+                break;
+            }
         }
         range
     }
     /// Creates a new parent taking the forest of `self` as children.
-    /// 
+    ///
     /// Any nodes or tokens with specific [`SyntaxKind`] values are excluded from this attachment,
     /// and remain in the top-level as siblings to the new node.
-    /// 
+    ///
+    /// If the entire forest is considered to contain no useful subforests, `0..0` is selected, and the node
+    /// is inserted to the left of all other forests.
+    ///
     /// To specify a specific range at which this parent attachment should be performed,
     /// including the full range via [`std::ops::RangeFull`], use [`AssociatedGreenCst::attach_parent_for`].
-    pub fn attach_parent(self, kind: SyntaxKind, interner: &mut GreenInterner, skipped_kind: impl IntoIterator<Item = SyntaxKind>) -> Self {
-        let range = self.select(skipped_kind);
+    pub fn attach_parent(
+        self,
+        kind: SyntaxKind,
+        interner: &mut GreenInterner,
+        skipped_kinds: impl IntoIterator<Item = SyntaxKind>,
+    ) -> Self {
+        let range = self.select(skipped_kinds);
         self.attach_parent_for(range, kind, interner)
     }
 
     /// Creates a new parent taking the forest specified by the given range as children.
-    /// 
+    ///
     /// # Panics
-    /// 
+    ///
     /// Panics if the range given is such that after normalization to [`Range`], `range.start > range.end`.
-    /// `start == end` is accepted and produces a node with no children.
-    pub fn attach_parent_for(self, range: impl RangeBounds<usize>, kind: SyntaxKind, interner: &mut GreenInterner) -> Self {
+    /// `start == end` is accepted and produces a node with no children at index `range.start`.
+    pub fn attach_parent_for(
+        self,
+        range: impl RangeBounds<usize>,
+        kind: SyntaxKind,
+        interner: &mut GreenInterner,
+    ) -> Self {
         let range = match normalize_bounds(range, self.forest.len()) {
             Ok(range) => range,
             Err(malformed) => panic!("malformed range provided. normalized to: {malformed:?}"),
@@ -352,9 +385,9 @@ where
         kind: SyntaxKind,
         with: PrimaryId,
         interner: &mut GreenInterner,
-        skipped_kind: impl IntoIterator<Item = SyntaxKind>,
+        skipped_kinds: impl IntoIterator<Item = SyntaxKind>,
     ) -> Self {
-        let range = self.select(skipped_kind);
+        let range = self.select(skipped_kinds);
         self.attach_parent_for(range.clone(), kind, interner)
             .associate_root_at(range.start, with)
     }
@@ -396,26 +429,29 @@ where
         with: SecondaryId,
         diagnostic: E,
         interner: &mut GreenInterner,
-        skipped_kind: impl IntoIterator<Item = SyntaxKind>,
+        skipped_kinds: impl IntoIterator<Item = SyntaxKind>,
     ) -> Self
     where
         E: Debug,
     {
-        let range = self.select(skipped_kind);
+        let range = self.select(skipped_kinds);
         self.attach_parent_for(range.clone(), kind, interner)
             .diagnose_root_at(range.start, with, diagnostic)
     }
 
     /// Canonizes `self` as a syntax tree using the given kind as the root node.
-    pub fn canonize<T>(self, root: impl Into<SyntaxKind>) -> AssociatedRedCst<PrimaryId, SecondaryId, E, T>
+    pub fn canonize<T>(
+        self,
+        root: impl Into<SyntaxKind>,
+    ) -> AssociatedRedCst<PrimaryId, SecondaryId, E, T>
     where
         T: Language,
     {
         // It doesn't matter that the GreenInterner here is bogus.
         // We don't need to deduplicate the root node.
-        let rooted: Self = self
-            .clone()
-            .attach_parent_for(.., root.into(), &mut GreenInterner::new());
+        let rooted: Self =
+            self.clone()
+                .attach_parent_for(.., root.into(), &mut GreenInterner::new());
         rooted
             .canonize_without_root()
             .expect("Just appended root node!")
@@ -432,7 +468,10 @@ where
             return None;
         }
 
-        let root = self.forest[0].as_node().cloned().expect("Preconditions met!");
+        let root = self.forest[0]
+            .as_node()
+            .cloned()
+            .expect("Preconditions met!");
         let red_tree = SyntaxNode::<L>::new_root(root);
         Some(AssociatedRedCst {
             tree: red_tree,

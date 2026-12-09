@@ -7,7 +7,7 @@ use std::{borrow::Cow, fmt::Debug, hash::Hash};
 
 /// Trait that [`Parser`](crate::parse::Parser) implementors interface with
 /// to construct owned failure payload values.
-/// 
+///
 /// It is recommended (but not mandatory) for a [`ParseFailure<E>`] implementor
 /// to implement [`Display`](std::fmt::Display) and/or [`Error`](std::fmt::Error)
 /// if the associated type `E` also implements them.
@@ -21,11 +21,7 @@ where
 
     /// Constructs the failure with a user-specified payload given its location and error information.
     /// Information supplied need not be retained.
-    fn from_payload_at<I: Input + ?Sized>(
-        input: &I,
-        cursor: I::Cursor,
-        payload: E,
-    ) -> Self;
+    fn from_payload_at<I: Input + ?Sized>(input: &I, cursor: I::Cursor, payload: E) -> Self;
 
     /// Constructs the composite failure at this location from the given failures from distinct alternatives.
     /// Branch failures may contain different locations than the one supplied in this call.

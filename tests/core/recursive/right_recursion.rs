@@ -69,6 +69,8 @@ fn too_many_a() {
 /// The maximum value that is proptest-ed here is lower than that of left-recursion and repetition (50).
 /// This is because right-recursion inherently consumes unbounded stack space,
 /// which means that the more complex the inner body, the more likely stack overflow becomes.
+///
+/// See also: [`stack_limited`].
 fn some_amount_of_a() -> impl Strategy<Value = String> {
     (0..30_usize).prop_map(|num: usize| "a".repeat(num))
 }
@@ -82,4 +84,16 @@ proptest! {
     fn zero_or_more_a(s in some_amount_of_a()) {
         right_recursive_a(s);
     }
+}
+
+/// # Regression:
+///
+/// Stack overflow for inputs exceeding around 50 nested calls.
+/// This is an inherent limitation of the recursive descent execution model,
+/// that may be overcome via [`stacker`] usage on recursive calls.
+#[test]
+fn stack_limited() {
+    const REPEAT: usize = 200;
+    let input = "a".repeat(REPEAT);
+    right_recursive_a(input);
 }

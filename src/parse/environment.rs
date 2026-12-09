@@ -6,9 +6,9 @@
 use std::{fmt::Debug, marker::PhantomData};
 
 use crate::{
-    cst::IdSupply, failure::{self, ParseFailure},
+    cst::IdSupply,
+    failure::{self, ParseFailure},
 };
-
 
 /// The trait describing additional type information required by certain parsing constructs.
 ///
@@ -16,17 +16,17 @@ use crate::{
 /// A value of [`ParseEnvironment`] is never constructed or used within [`Parser`].
 pub trait ParseEnvironment: 'static {
     /// The primary supply type.
-    /// 
+    ///
     /// Conventionally used for AST-CST associations formed by [`Associate`](crate::combinator::Associate) combinators.
     type PrimarySupply: IdSupply;
     /// The secondary supply type.
-    /// 
+    ///
     /// Conventionally used for failure diagnostics produced by [`Recover`](crate::combinator::Recover) combinators,
     /// which correspond to specific CST regions.
     type SecondarySupply: IdSupply;
 
     /// The type of the failure value produced by combinators.
-    /// 
+    ///
     /// This is typically one of the [`ParseFailure`] implementors contained in [`failure::types`].
     type Failure: ParseFailure<Self::FailurePayload>;
     /// The type of failure payloads accepted by [`Self::Failure`] for construction.
@@ -71,7 +71,7 @@ impl<E: Debug + Clone + 'static> ParseEnvironment for Rich<E> {
 
 /// A zero-sized type that is equivalent and isomorphic to unit [`()`](primitive@unit),
 /// but implements [`Display`] and [`Error`], printing `"()"`.
-/// 
+///
 /// This may be more convenient to use as the [`ParseEnvironment::FailurePayload`],
 /// where the corresponding [`ParseEnvironment::Failure`] type may be able to implement
 /// [`Display`](std::fmt::Display) and [`Error`](std::fmt::Error) when this does too.

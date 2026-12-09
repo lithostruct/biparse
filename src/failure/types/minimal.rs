@@ -20,11 +20,7 @@ impl<E: Debug + Clone> ParseFailure<E> for Minimal {
     fn native_at<I: Input + ?Sized>(_: &I, _: I::Cursor, _: FailureKind<I>) -> Self {
         Minimal(Vec::new())
     }
-    fn from_payload_at<I: Input + ?Sized>(
-        _: &I,
-        _: I::Cursor,
-        _: E,
-    ) -> Self {
+    fn from_payload_at<I: Input + ?Sized>(_: &I, _: I::Cursor, _: E) -> Self {
         Minimal(Vec::new())
     }
     fn composite<I: Input + ?Sized>(
