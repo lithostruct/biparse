@@ -1,7 +1,7 @@
 //! Simple symbolic expression parser using [`SkippingStr`].
 
 use biparse::prelude::*;
-use expect_test::expect;
+use derive_more::Display;
 use logos::Logos;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Logos)]
@@ -52,9 +52,11 @@ impl Into<rowan::SyntaxKind> for Kind {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Display, PartialEq, Eq)]
 enum SExp {
+    #[display("{}", _0)]
     Atom(String),
+    #[display("({})", _0.iter().map(|elem| elem.to_string()).collect::<Vec<String>>().join(" "))]
     List(Vec<SExp>),
 }
 
@@ -74,7 +76,9 @@ where
     })
 }
 
-fn main() {
+#[test]
+fn sample_test() {
+    use expect_test::expect;
     let input = LexerStream::new_via_debug("((1) (2 3) (4 5 6))", Kind::Whitespace);
     let result = sexp_parser::<environment::Rich>().parse_all(&input);
     let artifact = result.expect("parse success");
@@ -130,4 +134,33 @@ fn main() {
 
     "#]]
     .assert_debug_eq(red_tree.tree());
+}
+
+fn repl() {
+    use std::io::Write;
+    let stdin = std::io::stdin();
+    println!("{} REPL:\n(to exit, type ':exit')", module_path!());
+    loop {
+        let mut source = String::new();
+        print!("> ");
+        let _ = std::io::stdout().flush();
+        match stdin.read_line(&mut source) {
+            Ok(_) => {
+                if source.trim_end() == ":exit" {
+                    return;
+                }
+                let input = LexerStream::new_via_debug(&source, Kind::Whitespace);
+                let result = sexp_parser::<environment::Rich>().parse_all(&input);
+                match result {
+                    Ok(value) => println!("parsed: {}", value.into_ast_only()),
+                    Err(error) => println!("error: {}", error.terminating),
+                };
+            },
+            Err(_) => println!("error: input cannot be read as valid UTF-8"),
+        }
+    }
+}
+
+fn main() {
+    repl();
 }

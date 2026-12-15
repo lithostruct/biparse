@@ -304,10 +304,11 @@ where
     /// Creates a new parent taking the forest of `self` as children.
     ///
     /// Any nodes or tokens with specific [`SyntaxKind`] values are excluded from this attachment,
-    /// and remain in the top-level as siblings to the new node.
-    ///
+    /// and remain in the top-level as siblings to the new node.  
     /// If the entire forest is considered to contain no useful subforests, `0..0` is selected, and the node
     /// is inserted to the left of all other forests.
+    /// 
+    /// The position at which this parent is attached is also returned.
     ///
     /// To specify a specific range at which this parent attachment should be performed,
     /// including the full range via [`std::ops::RangeFull`], use [`AssociatedGreenCst::attach_parent_for`].
@@ -316,9 +317,10 @@ where
         kind: SyntaxKind,
         interner: &mut GreenInterner,
         skipped_kinds: impl IntoIterator<Item = SyntaxKind>,
-    ) -> Self {
+    ) -> (Self, usize) {
         let range = self.select(skipped_kinds);
-        self.attach_parent_for(range, kind, interner)
+        let start = range.start;
+        (self.attach_parent_for(range, kind, interner), start)
     }
 
     /// Creates a new parent taking the forest specified by the given range as children.

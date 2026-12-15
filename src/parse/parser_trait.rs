@@ -282,13 +282,6 @@ pub trait ParserExt<
     {
         Repetition::new(self, 1..).expect("Range valid!")
     }
-    /// Chains `self` to match on zero or one occurrence, returning [`Option<A>`].
-    fn optional(self) -> derived::Optional<'src, Self, I, A, E>
-    where
-        Self: Sized,
-    {
-        self.either_or(success()).map(Either::left)
-    }
 
     /// Chains `self` to attempt fallible mapping on the success payload,
     /// signalling a committed failure if conversion fails.
@@ -375,7 +368,7 @@ pub trait ParserExt<
     }
 
     /// Wraps `self` around [bracket delimiters](https://en.wikipedia.org/wiki/Delimiter#Bracket_delimiters),
-    /// parsing the `prefix`, `self` and `suffix` in sequential order.
+    /// parsing `prefix`, `self` and then `suffix` in sequential order.
     ///
     /// The AST payload of the delimiter parsers are discarded.
     fn delimited_by<P, S, B, C>(
@@ -391,7 +384,7 @@ pub trait ParserExt<
         prefix.ignore_then(self).then_ignore(suffix)
     }
     /// Chains `self` to repeat *zero* or more times, separated by a separator.
-    /// Corresponds to `(self (separator self)*)*`.
+    /// Corresponds to `(self (separator self)*)?`.
     /// The AST payloads of the separator parser is discarded.
     ///
     /// Either `self` or `separator` must comsume input.
@@ -415,7 +408,7 @@ pub trait ParserExt<
             })
     }
     /// Chains `self` to repeat *one* or more times, separated by a separator.
-    /// Corresponds to `(self (separator self)*)*`.
+    /// Corresponds to `self (separator self)*`.
     /// The AST payloads of the separator parser is discarded.
     ///
     /// Either `self` or `separator` must comsume input.
@@ -423,7 +416,7 @@ pub trait ParserExt<
     /// [`ParseOutcome::Fatal`](crate::parse::ParseOutcome::Fatal) failure.
     ///
     /// Note that trailing separators *after* the last item are not consumed.
-    fn separated_by_one<S, B>(self, separator: S) -> derived::SeparatedByOne<'src, Self, A, S, B>
+    fn separated_by1<S, B>(self, separator: S) -> derived::SeparatedByOne<'src, Self, A, S, B>
     where
         S: Parser<'src, I, B, E>,
         Self: Clone + Sized,
@@ -446,6 +439,22 @@ pub trait ParserExt<
     {
         self.map(Either::Left as fn(A) -> Either<A, B>)
             .or(other.map(Either::Right))
+    }
+    /// Tries `self`, or succeeds without advancing input and return the [`Default`] value for `A`.
+    fn or_default(self) -> derived::OrDefault<'src, Self, I, A, E>
+    where
+        Self: Sized,
+        A: Default,
+    {
+        self.or(success().map(|_| A::default()))
+    }
+    /// Tries `self` or succeeds without advancing input, returning [`Option<A>`].
+    fn optional(self) -> derived::Optional<'src, Self, I, A, E>
+    where
+        Self: Sized,
+    {
+        self.map(Option::Some as fn(A) -> Option<A>)
+            .or(success().map(|_| Option::None))
     }
 
     /// Establishes a commitment point where subsequent speculative failure in the `other` parser
@@ -472,13 +481,6 @@ impl<'src, I: Input + ?Sized, A, E: ParseEnvironment, T> ParserExt<'src, I, A, E
 pub mod derived {
     use super::*;
 
-    /// The derived parser type of [`ParserExt::optional`].
-    pub type Optional<'src, SELF, I, A, E> = Map<
-        derived::EitherOr<SELF, As<'src, I, (), E, Success>, A, ()>,
-        fn(Either<A, ()>) -> Option<A>,
-        Either<A, ()>,
-    >;
-
     /// The derived parser type of [`ParserExt::ignore`].
     pub type Ignore<P, A> = Map<P, fn(A) -> (), A>;
     /// The derived parser type of [`ParserExt::then_ignore`].
@@ -501,6 +503,21 @@ pub mod derived {
     /// The derived parser type of [`ParserExt::either_or`].
     pub type EitherOr<L, R, A, B> =
         Or<Map<L, fn(A) -> Either<A, B>, A>, Map<R, fn(B) -> Either<A, B>, B>>;
+    /// The derived parser type of [`ParserExt::or_default`].
+    pub type OrDefault<'src, SELF, I, A, E> = Or<
+        SELF,
+        Map<
+            As<'src, I, (), E, Success>,
+            fn(()) -> A,
+            (),
+        >
+    >;
+    /// The derived parser type of [`ParserExt::optional`].
+    pub type Optional<'src, SELF, I, A, E> = Or<
+        Map<SELF, fn(A) -> Option<A>, A>,
+        Map<As<'src, I, (), E, Success>, fn(()) -> Option<A>, ()>,
+    >;
+
     /// The derived parser type of [`ParserExt::then_commit_to`].
     pub type ThenCommitTo<L, R> = Then<L, Commit<R>>;
 }

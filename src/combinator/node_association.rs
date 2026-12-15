@@ -69,7 +69,7 @@ where
                         input
                             .skipped_trivia_kind()
                             .map_or(vec![], |inner| vec![inner]),
-                    )
+                    ).0
                 });
                 (
                     state,
@@ -101,7 +101,7 @@ where
                         input
                             .skipped_trivia_kind()
                             .map_or(vec![], |inner| vec![inner]),
-                    )
+                    ).0
                 });
                 (
                     state,
@@ -247,7 +247,7 @@ where
                         input
                             .skipped_trivia_kind()
                             .map_or(vec![], |inner| vec![inner]),
-                    )
+                    ).0
                 });
                 (
                     state,

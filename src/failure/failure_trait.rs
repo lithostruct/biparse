@@ -41,7 +41,7 @@ where
 
     /// Construct the failure corresponding to unbounded recursion.
     ///
-    /// Unlike [`Self::failure_at`], unbounded recursion information *must* be retained in the failure payload generated,
+    /// Unlike [`Self::from_payload_at`], unbounded recursion information *must* be retained in the failure payload generated,
     /// and be available for checking via [`Self::is_unbounded_recursion_at`].
     /// This is used to determine whether unbounded recursion failure should be promoted as fatal.
     fn unbounded_recursion<I: Input + ?Sized>(

@@ -5,7 +5,7 @@
 //! and to provide the ecosystem invariant that CST construction must be total.
 
 mod sexp_def;
-pub use sexp_def::{Lang, SExp, sexp_strategy};
+pub use sexp_def::{SExp, sexp_strategy};
 
 mod cst;
 mod monoid_laws;

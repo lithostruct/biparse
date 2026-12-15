@@ -1,7 +1,7 @@
 //! Simple symbolic expression parser using [`SkippingStr`], with balanced delimiter recovery.
 
 use biparse::{cst::IdSupply, input::Matches, prelude::*};
-use expect_test::expect;
+use derive_more::Display;
 use logos::Logos;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Logos)]
@@ -58,10 +58,13 @@ impl Into<rowan::SyntaxKind> for Kind {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Display, PartialEq, Eq)]
 enum SExp {
+    #[display("{}", _0)]
     Atom(String),
+    #[display("({})", _0.iter().map(|elem| elem.to_string()).collect::<Vec<String>>().join(" "))]
     List(Vec<SExp>),
+    #[display("<hole>")]
     Hole(usize),
 }
 
@@ -111,7 +114,9 @@ where
     )
 }
 
-fn main() {
+#[test]
+fn sample_test() {
+    use expect_test::expect;
     let input = LexerStream::new_via_debug("(head (!ERROR ()) resume)", Kind::Whitespace);
     let result = sexp_parser::<environment::Rich>().parse_all(&input);
     let artifact = match result {
@@ -158,4 +163,41 @@ fn main() {
     .assert_debug_eq(red_tree.tree());
 
     assert_eq!(artifact.diagnostics().len(), 1);
+}
+
+fn repl() {
+    use std::io::Write;
+    let stdin = std::io::stdin();
+    println!("{} REPL:\n(to exit, type ':exit')", module_path!());
+    loop {
+        let mut source = String::new();
+        print!("> ");
+        let _ = std::io::stdout().flush();
+        match stdin.read_line(&mut source) {
+            Ok(_) => {
+                if source.trim_end() == ":exit" {
+                    return;
+                }
+                let input = LexerStream::new_via_debug(&source, Kind::Whitespace);
+                let result = sexp_parser::<environment::Rich>().parse_all(&input);
+                match result {
+                    Ok(value) => {
+                        let (sexp, diagnostics) = value.into_ast();
+                        println!("parsed: {}", sexp);
+                        println!("diagnostics:\n- {}", diagnostics.iter()
+                            .map(ToString::to_string)
+                            .collect::<Vec<String>>()
+                            .join("\n- ")
+                        );
+                    },
+                    Err(error) => println!("error: {}", error.terminating),
+                };
+            },
+            Err(_) => println!("error: input cannot be read as valid UTF-8"),
+        }
+    }
+}
+
+fn main() {
+    repl();
 }

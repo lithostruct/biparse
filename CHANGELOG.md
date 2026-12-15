@@ -13,14 +13,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ParserExt::check` constructs and retains CST and diagnostic information, in full.
 - Support for user-defined failure payloads in `ParseEnvironment` and related traits.
 - Retaining of partial CST constructed prior to termination of parsing.
+- Derived combinators on `ParserExt`:
+    - `delimited_by`
+    - `separated_by`
+    - `separated_by1`
+    - `or_default`
 
 ### Changed
 - Opaque `input::Matches` with type invariants, allowing for `std::borrow::Borrow` instead of references.
 - Renaming of items and addition of type parameter in `ParseFailure`.
 - Renaming of items and addition of required associated type in `ParseEnvironment`.
-- Changing of type bounds on `combinator::TryMap` / `ParserExt::try_map` to be based on user-defined failure payloads.
+- Changed type bounds on `combinator::TryMap` / `ParserExt::try_map` to be based on user-defined failure payloads.
 - Improvements to CST construction, allowing for whitespace or trivia tokens to be excluded from node attachment transformations.
-- Enabling by default CST trivia exclusion for `Node`, `Association` and `Recover` operations.
+- Enabling CST trivia exclusion for `Node`, `Association` and `Recover` operations.
+- Changed signature of derived combinator `ParserExt::optional`.
 
 ### Fixed
 - `Error` implementation of `failure::types::Rich` for `ExpectedFound` variant.

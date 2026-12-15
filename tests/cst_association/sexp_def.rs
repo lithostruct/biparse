@@ -83,10 +83,10 @@ impl SExp {
                 });
                 if let Some(supply) = supply {
                     let fresh_id = supply.next_id();
-                    forest
-                        .attach_parent(*kind, interner, skipped_kinds)
-                        .associate_root_at(0, fresh_id)
-                        .diagnose_root_at(0, fresh_id, ())
+                    let (forest, index) = forest
+                        .attach_parent(*kind, interner, skipped_kinds);
+                    forest.associate_root_at(index, fresh_id)
+                        .diagnose_root_at(index, fresh_id, ())
                 } else {
                     forest.attach_parent_for(.., *kind, interner)
                 }
@@ -107,8 +107,8 @@ impl SExp {
     /// - Identifiers begin with an alphabetical character,
     ///   followed by any number of alphanumeric characters or `_` and `-`.
     ///   This is considerably narrower than an arbitrary [`String`] value.
-    /// - Syntax kinds are [`u16`] digits not exceeding [`u16::MAX`] `- 1`.
-    ///   This is to retain the injective invariants for [`Lang`].
+    ///   Identifiers are automatically considered to have [`SyntaxKind`] `== 0`.
+    /// - Syntax kinds are [`u16`] digits.
     ///
     /// CST information from the parse is discarded, and no recovery is attempted in the event of malformed input.
     pub fn parse(s: &str) -> Result<Self, TerminalFailure<Custom>> {
@@ -117,16 +117,7 @@ impl SExp {
         // It doesn't matter what CST data we assign here because it can never be accurate.
         let syntax_kind: Box<dyn Parser<'_, SkippingStr<'_>, SyntaxKind, Custom>> =
             just((SyntaxKind(2), regex::Regex::new(r":[0-9]+").unwrap()))
-                .try_map(|s: &str| {
-                    if s == ":65535" {
-                        Err(ParseSExpError::InvalidData(
-                            "invalid value of node SyntaxKind 'u16::MAX'",
-                        ))
-                    } else {
-                        // need to trim colon before try-mapping onto u16.
-                        Ok(&s[1..])
-                    }
-                })
+                .map(|s: &str| &s[1..]) // Strip colon.
                 .try_map(u16::from_str)
                 .map(SyntaxKind)
                 .boxed();
@@ -162,42 +153,13 @@ impl FromStr for SExp {
     }
 }
 
-/// [`rowan::Language`] implementor.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Lang {
-    /// Token. represented as [`u16::MAX`].
-    Token,
-    /// Node.
-    /// Representation invariant: field must *not* be [`u16::MAX`]!
-    Node(u16),
-}
-impl rowan::Language for Lang {
-    type Kind = Self;
-    fn kind_from_raw(raw: SyntaxKind) -> Self::Kind {
-        if raw.0 == u16::MAX {
-            Lang::Token
-        } else {
-            Lang::Node(raw.0)
-        }
-    }
-    fn kind_to_raw(kind: Self::Kind) -> SyntaxKind {
-        match kind {
-            Lang::Token => SyntaxKind(u16::MAX),
-            Lang::Node(u) => {
-                assert_ne!(u, u16::MAX);
-                SyntaxKind(u)
-            }
-        }
-    }
-}
-
 /// [`SExp`] generation strategy. Used for fuzzing.
 pub fn sexp_strategy() -> impl Strategy<Value = SExp> {
     let symbol = r"[a-zA-Z][a-zA-Z0-9_-]{0,15}".prop_map(SExp::Symbol);
-    let kind = any::<u16>().prop_map(|inner| SyntaxKind(inner.saturating_sub(1)));
+    let kind = any::<u16>();
     symbol.prop_recursive(8, 256, 10, move |inner| {
-        (kind.clone(), proptest::collection::vec(inner, 0..10))
-            .prop_map(|(kind, vec)| SExp::List(kind, vec))
+        (kind, proptest::collection::vec(inner, 0..10))
+            .prop_map(|(kind, vec)| SExp::List(SyntaxKind(kind), vec))
     })
 }
 
@@ -224,10 +186,6 @@ fn sexp_metatest() {
         )
     "#]]
     .assert_debug_eq(&sexp);
-
-    let err = SExp::from_str("(:65535)").unwrap_err();
-    expect!["(1, 8) custom: invalid data: invalid value of node SyntaxKind 'u16::MAX'"]
-        .assert_eq(&err.terminating.to_string());
 }
 
 #[test]
