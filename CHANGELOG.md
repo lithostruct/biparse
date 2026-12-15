@@ -9,11 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - User-defined failure payloads via `ParseEnvironment::FailurePayload`.
+- [`stacker`](https://docs.rs/stacker/latest/stacker/) support at `Recursive` boundaries.
+- `ParserExt::check` constructs and retains CST and diagnostic information, in full.
+- Support for user-defined failure payloads in `ParseEnvironment` and related traits.
+- Retaining of partial CST constructed prior to termination of parsing.
 
 ### Changed
-- `ParserExt::check` constructs and retains CST and diagnostic information, in full.
 - Opaque `input::Matches` with type invariants, allowing for `std::borrow::Borrow` instead of references.
-- `parse::TerminalFailure` retains the partial CST constructed prior to termination of parsing.
 - Renaming of items and addition of type parameter in `ParseFailure`.
 - Renaming of items and addition of required associated type in `ParseEnvironment`.
 - Changing of type bounds on `combinator::TryMap` / `ParserExt::try_map` to be based on user-defined failure payloads.

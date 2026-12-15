@@ -3,7 +3,7 @@
 //! Users are encouraged to define their own zero-sized structs implementing [`ParseEnvironment`]
 //! for different associated types.
 
-use std::{fmt::Debug, marker::PhantomData};
+use std::{fmt::{Debug, Display}, error::Error, marker::PhantomData};
 
 use crate::{
     cst::IdSupply,
@@ -13,7 +13,7 @@ use crate::{
 /// The trait describing additional type information required by certain parsing constructs.
 ///
 /// This trait should be implemented by zero-sized types;
-/// A value of [`ParseEnvironment`] is never constructed or used within [`Parser`].
+/// A value of [`ParseEnvironment`] is never constructed or used within [`Parser`](crate::parse::Parser).
 pub trait ParseEnvironment: 'static {
     /// The primary supply type.
     ///
@@ -74,15 +74,15 @@ impl<E: Debug + Clone + 'static> ParseEnvironment for Rich<E> {
 ///
 /// This may be more convenient to use as the [`ParseEnvironment::FailurePayload`],
 /// where the corresponding [`ParseEnvironment::Failure`] type may be able to implement
-/// [`Display`](std::fmt::Display) and [`Error`](std::fmt::Error) when this does too.
+/// [`Display`] and [`Error`] when this does too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Unit;
-impl std::fmt::Display for Unit {
+impl Display for Unit {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "()")
     }
 }
-impl std::error::Error for Unit {}
+impl Error for Unit {}
 impl From<()> for Unit {
     fn from(_: ()) -> Self {
         Unit

@@ -160,7 +160,7 @@ pub struct Recover<F, R, B, C> {
     /// The recovery parser, from which recovery is attempted.
     /// Produces an AST payload of type `B`.
     pub recovery: R,
-    /// The recovery closure, receiving an `Id` from [`ParseEnvironment::ErrorSupply`] and a successful recovery parse,
+    /// The recovery closure, receiving an `Id` from [`ParseEnvironment::SecondarySupply`] and a successful recovery parse,
     /// producing the corresponding payload type `A` expected from the fallible parser.
     pub closure: C,
     /// The [`SyntaxKind`] of the CST node constructed upon successful recovery.
