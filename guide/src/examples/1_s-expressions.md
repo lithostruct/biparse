@@ -12,7 +12,7 @@ pub enum SExp {
 }
 ```
 
-Written as [W3C-flavoured Extended Backus–Naur form](https://www.w3.org/2001/06/blindfold/grammar) (EBNF), it may look something like this:
+Written as [W3C-flavoured Extended Backus–Naur form](https://www.w3.org/TR/2008/REC-xml-20081126/#sec-notation) (EBNF), it may look something like this:
 
 ```text
 sexp ::= atom | '(' sexp* ')'
@@ -681,7 +681,7 @@ This parser behaves identically to that made by [`SkippingStr`](#skippingstr-imp
 
 This portion of the example covers a somewhat complicated facet of Biparse's error recovery with regards to bracket delimiters.
 
-If you have a good idea why naive panic-mode recovery may result in undesired emergent interactions, you may skip to [here] for the implementation. We will continue to use the `LexerStream` implementation for convenience, but the following should be applicable for most [`Input`] types too.
+If you have a good idea why naive panic-mode recovery may result in undesired emergent interactions, you may skip to [here](#approach) for the implementation. We will continue to use the [`LexerStream`] implementation for convenience, but the following should be applicable for most [`Input`] types too.
 
 ### Why Should You Care?
 

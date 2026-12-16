@@ -377,7 +377,11 @@ where
         }
         self
     }
-    /// Associates a root node as the new parent of the forest, with the corresponding PrimaryId.
+    /// Associates a root node as the new parent of the forest, with the corresponding `PrimaryId`.
+    /// 
+    /// This method does not return the position at which the parent is inserted,
+    /// particularly when interacting with skipped nodes or tokens.
+    /// Use [`Self::attach_parent`] if this information is desirable.
     ///
     /// # Panics
     ///
@@ -422,6 +426,10 @@ where
     }
     /// Constructs and diagnoses a root node as the new parent of the forest, with the corresponding PrimaryId and diagnostic.
     ///
+    /// This method does not return the position at which the parent is inserted,
+    /// particularly when interacting with skipped nodes or tokens.
+    /// Use [`Self::attach_parent`] if this information is desirable.
+    /// 
     /// # Panics
     ///
     /// Panics if `with` already exists in the diagnostics table.

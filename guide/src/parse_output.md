@@ -40,9 +40,9 @@ Committed failure follows exception semantics, and propagate outwards until expl
 ### `Fatal`
 
 Fatal failures arise from ecosystem invariant violations, including but not limited to:
-- Non-growing repetition in repetition composites. [(read more)](./combinators/2_composite_combinators/23_repetition.md#repeat_by)
+- Non-growing repetition in repetition composites. [(read more)](./combinators/listing.md#repetition)
 - Unbounded recursion in recursive constructs eg. `self ::= self`.
-- Undefined parsers from `Recursive::declare`. [(read more)](./combinators/5_recursive_combinators.md#mutual-recursion)
+- Undefined parsers from [`Recursive::declare`]. [(read more)](./combinators/listing.md#recursive-combinators)
 
 Fatal failures are unrecoverable, and *should not* be recovered from.
 
@@ -61,24 +61,14 @@ As a simplistic but illustrative example regarding AST outcome semantics:
 ## Concrete Syntax Tree (CST)
 *Docs.rs documentation: [`AssociatedGreenCst`], [AssociatedRedCst].*
 
-The CST component [`AssociatedGreenCst`] consists of a `rowan` CST forest, along with coupled path information for both associations and diagnostics. The structure of [`AssociatedGreenCst`] can be thought of as:
-```rust,ignore
-pub struct AssociatedGreenCst<Id, EId, E>
-where
-    Id: Eq + Hash,
-    EId: Eq + Hash,
-{
-    cst: Vec<NodeOrToken<GreenNode, GreenData>>,
-    associations: HashMap<Id, CstPath>,
-    diagnostics: HashMap<EId, (E, CstPath)>,
-}
-```
+The CST component [`AssociatedGreenCst`] consists of a `rowan` CST forest, along with coupled path information for both associations and diagnostics.
+
 - The [`rowan`] CST forest is constructed automatically during parsing. [`Parser`] implementors maintain the extension contract that the CST formed is total.
-- Associations are introduced by [`associate`](./combinators/3_transformation.md#associate) combinators, which allow a unique `Id` value to be embedded into both the AST and CST.
-- Diagnostics are formed from successful error recovery from committed failures via [`recover`](./combinators/4_commitment_and_error_recovery.md#recovery-parsing-recover) combinators. This causes a unique `EId` value to be embedded into both the AST and CST.
+- Associations are typically introduced by [`associate`](./combinators/listing.md#transformation-combinators) combinators, which allow a unique `PrimaryId` value to be embedded into both the AST and CST.
+- Diagnostics are formed from successful error recovery from committed failures via [`recover`](./combinators/listing.md#commitment-and-recovery-combinators) combinators. This causes a unique `SecondaryId` value to be embedded into both the AST and CST.
 
-The `Id` and `EId` associated types may be configured by implementing the [`ParseEnvironment`] threaded throughout a parse operation. The default for both associated types is `usize`.
+Associated types may be configured by implementing the [`ParseEnvironment`] threaded throughout a parse operation. The default for both associated types is `usize`.
 
-[`AssociatedGreenCst`] maintains the strong invariant that all association and diagnostic paths correspond to the same green nodes within the CST forest throughout CST transformation for the entire parse operation. This also means that `Id` and `EId` values embedded within the AST constructed will always point to the same CST spans from which they are associated with. This forms the AST-CST correspondence mechanism of Biparse.
+[`AssociatedGreenCst`] maintains the strong invariant that all association and diagnostic paths correspond to the same green nodes within the CST forest throughout CST transformation for the entire parse operation. This also means that identification values embedded within the AST constructed will always point to the same CST spans from which they are associated with. This forms the AST-CST correspondence mechanism of Biparse.
 
 [`AssociatedGreenCst`] may be canonized into [`AssociatedRedCst`], which instead contains a [`rowan::SyntaxNode<L>`] red tree. Both types may weaken their correspondence invariants via deconstruction to take ownership of their constituent parts.

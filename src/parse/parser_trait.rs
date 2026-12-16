@@ -416,7 +416,7 @@ pub trait ParserExt<
     /// [`ParseOutcome::Fatal`](crate::parse::ParseOutcome::Fatal) failure.
     ///
     /// Note that trailing separators *after* the last item are not consumed.
-    fn separated_by1<S, B>(self, separator: S) -> derived::SeparatedByOne<'src, Self, A, S, B>
+    fn separated_by1<S, B>(self, separator: S) -> derived::SeparatedBy1<'src, Self, A, S, B>
     where
         S: Parser<'src, I, B, E>,
         Self: Clone + Sized,
@@ -496,8 +496,8 @@ pub mod derived {
         fn(Option<(A, Vec<A>)>) -> Vec<A>,
         Option<(A, Vec<A>)>,
     >;
-    /// The derived parser type of [`ParserExt::separated_by_one`].
-    pub type SeparatedByOne<'src, SELF, A, S, B> =
+    /// The derived parser type of [`ParserExt::separated_by1`].
+    pub type SeparatedBy1<'src, SELF, A, S, B> =
         Then<SELF, Repetition<IgnoreThen<S, SELF, B, A>>>;
 
     /// The derived parser type of [`ParserExt::either_or`].

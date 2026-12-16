@@ -62,11 +62,6 @@ impl<'src, I: Input + ?Sized, A, E: ParseEnvironment, T> ParserExt<'src, I, A, E
 ```
 [`ParserExt::parse_all`] and [`ParserExt::check_all`] are the top-level methods which are expected to be used by end users of the parser combinator ecosystem.
 
-Chaining methods include but are not limited to:
-- Sequential and alternative composition: `.then(...)`, `.or(...)`.
-- Repetition or optional parsing: `.many()`, `.some()`, `.optional()`.
-- Mapping, CST node construction and association: `.map()`, `.node(...)`, `associate(...)`.
-- `dyn` object construction: `.boxed()`, `.shared()` which constructs `Rc<dyn ...>`.
-- Derived parser combinators: `.ignore()`, `.either_or()`, etc.
+Most non-leaf combinators are constructed via [`ParserExt`] method chaining, and is the preferred method of construction over direct usage of the corresponding combinator types. The combinator types themselves and their respective constructors methods remain available in the [`combinator`] module.
 
-In other words, most non-leaf combinators are constructed via [`ParserExt`] method chaining, and is the preferred method of construction over direct usage of the corresponding combinator types. The combinator types themselves and their respective constructors methods remain available in the [`combinator`] module.
+Refer to the [Parser Combinator Listing](./combinators/listing.md) for the parsers offered by Biparse.
