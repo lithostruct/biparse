@@ -11,7 +11,7 @@ Reorganization of the parser combinator listing, updates for Biparse v0.2.0.
 
 ### Changed
 - Condensed parser combinator listing.
-- Removed pinning to build toolchain `1.99.0` due to an `mdbook-rustdoc-links` bug workaround.
+- Removed pinning to build toolchain `1.99.0` due to a now-resolved `mdbook-rustdoc-links` bug workaround.
 
 ## [0.1.0] - 2026-11-18
 
