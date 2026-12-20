@@ -9,6 +9,12 @@ use crate::{
 };
 
 /// Parser combinator for appending a CST node as a parent to an existing green forest.
+/// 
+/// # Note on Trivia Tokens / Nodes
+/// 
+/// This combinator omits trivia tokens or nodes at the ends of the CST forest,
+/// as identified by [`Input::skipped_trivia_kind`], if any.
+/// This generally produces more accurate span information.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub struct Node<P> {
@@ -129,6 +135,12 @@ where
 }
 
 /// Parser combinator for the association of AST and CST trees via [`IdSupply::Id`] correspondence.
+/// 
+/// # Note on Trivia Tokens / Nodes
+/// 
+/// This combinator omits trivia tokens or nodes at the ends of the CST forest,
+/// as identified by [`Input::skipped_trivia_kind`], if any.
+/// This generally produces more accurate span information.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Associate<P, F, A> {
     /// The inner parser.

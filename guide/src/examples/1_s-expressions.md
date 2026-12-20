@@ -124,7 +124,7 @@ We make the simplification for now that parsing of an S-expression makes no atte
 
 ## `SkippingStr` Implementation
 
-### Step by Step
+### Step-by-Step Approach
 
 The parser-producing function requires a lifetime on the borrow on the input, and the parse environment passed:
 
@@ -455,7 +455,7 @@ where 'source : 'parse {
 
 That's it!
 
-### Trying It Out
+### Testcase
 
 We can now try out a parse, by constructing the whitespace-skipping input with `Kind::Whitespace` as the syntax kind of skipped trivia:
 
@@ -772,7 +772,7 @@ where
 
 We'll add two more cases to our `Kind` corresponding to `Skipped` tokens during recovery and an `Error` production. We will also need a suitable AST value to recover this production *to*, so we'll also augment the AST type with `SExp::Hole`, which embeds the diagnostic `Id` value generated upon recovery.
 
-These won't be shown explicitly here, but you can refer to the complete code in the examples folder of the crate repository.
+These won't be shown explicitly here, but you can refer to the complete code in the examples folder of the crate repository. We fix the `Id` type to be `usize`, which materializes as a constraint on `E as ParseEnvironment` in the signature of the parser producer.
 
 `closure` and `kind` are pretty self-explanatory. What is challenging is the recovery parser `with`. Let's pull it out into its own definition:
 
@@ -892,7 +892,9 @@ where
 }
 ```
 
-And it works as you expect it to!
+### Testcase
+
+**AST:**
 
 <details>
 <summary><i>Click to expand.</i></summary>
@@ -913,6 +915,8 @@ assert_eq!(
 ```
 
 </details>
+
+**CST:**
 
 <details>
 <summary><i>Click to expand.</i></summary>

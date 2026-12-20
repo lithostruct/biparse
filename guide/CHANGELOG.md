@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Condensed parser combinator listing.
+- Removed pinning to build toolchain `1.99.0` due to an `mdbook-rustdoc-links` bug workaround.
 
 ## [0.1.0] - 2026-11-18
 

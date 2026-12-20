@@ -153,6 +153,12 @@ where
 /// Speculative or committed failure in the recovery parser surfacing during recovery
 /// *will* cause the committed failure to propagate outwards.
 /// For this reason, it is recommended to keep the recovery parser as simple as possible.
+/// 
+/// # Note on Trivia Tokens / Nodes
+/// 
+/// This combinator omits trivia tokens or nodes at the ends of the CST forest,
+/// as identified by [`Input::skipped_trivia_kind`], if any.
+/// This generally produces more accurate span information.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Recover<F, R, B, C> {
     /// The fallible parser, assumed to potentially produce a [`ParseOutcome::Committed`] failure from which to recover from.

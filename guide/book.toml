@@ -11,7 +11,6 @@ build-dir = "book"
 
 [preprocessor.rustdoc-links]
 after = ["links"]
-build.toolchain = "1.99.0"
 build.packages = [
   "biparse",
   "either",
@@ -32,4 +31,4 @@ playground.runnable = false
 [output.linkcheck2]
 follow-web-links = false
 traverse-parent-directories = true
-# warning-policy = "error"
+warning-policy = "error"

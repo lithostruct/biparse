@@ -189,6 +189,12 @@ pub trait ParserExt<
         Map::new(self, closure)
     }
     /// Chains `self` to add a new parent to the current CST forest.
+    /// 
+    /// # Note on Trivia Tokens / Nodes
+    /// 
+    /// This combinator omits trivia tokens or nodes at the ends of the CST forest,
+    /// as identified by [`Input::skipped_trivia_kind`], if any.
+    /// This generally produces more accurate span information.
     fn node(self, kind: impl Into<SyntaxKind>) -> Node<Self>
     where
         Self: Sized,
@@ -198,6 +204,12 @@ pub trait ParserExt<
     /// Chains `self` to add a new parent to the current CST forest.
     ///
     /// Additionally provides a name to the parser object for use in diagnostics.
+    /// 
+    /// # Note on Trivia Tokens / Nodes
+    /// 
+    /// This combinator omits trivia tokens or nodes at the ends of the CST forest,
+    /// as identified by [`Input::skipped_trivia_kind`], if any.
+/// This generally produces more accurate span information.
     fn named(self, name: impl Into<Cow<'static, str>>, kind: impl Into<SyntaxKind>) -> Node<Self>
     where
         Self: Sized,
@@ -208,6 +220,12 @@ pub trait ParserExt<
     /// and associate it with the fresh `Id` supplied to the closure.
     ///
     /// Resulting parser produces `B` on success, where `B` is the return type of the closure.
+    /// 
+    /// # Note on Trivia Tokens / Nodes
+    /// 
+    /// This combinator omits trivia tokens or nodes at the ends of the CST forest,
+    /// as identified by [`Input::skipped_trivia_kind`], if any.
+    /// This generally produces more accurate span information.
     fn associate<F, B>(self, kind: impl Into<SyntaxKind>, closure: F) -> Associate<Self, F, A>
     where
         F: Fn(<E::PrimarySupply as IdSupply>::Id, A) -> B,
@@ -329,6 +347,12 @@ pub trait ParserExt<
     /// Failures surfacing from the recovery parser will result in
     /// resuming propagation of the failure from the fallible `self` parser.
     /// Hence, it is recommended to keep recovery simple relative to the fallible parser.
+    /// 
+    /// # Note on Trivia Tokens / Nodes
+    /// 
+    /// This combinator omits trivia tokens or nodes at the ends of the CST forest,
+    /// as identified by [`Input::skipped_trivia_kind`], if any.
+    /// This generally produces more accurate span information.
     fn recover<R, B, C>(
         self,
         with: R,
