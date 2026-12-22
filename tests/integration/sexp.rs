@@ -1,6 +1,6 @@
 #![cfg(feature = "regex")]
 
-use biparse::{input::str::SkippingStr, prelude::*};
+use biparse::{input::str::SkippingStr, parse::environment::Unit, prelude::*};
 use derive_more::From;
 use expect_test::expect;
 use num_derive::{FromPrimitive, ToPrimitive};
@@ -18,9 +18,10 @@ enum SExp {
 
 struct IdParseEnvironment;
 impl ParseEnvironment for IdParseEnvironment {
-    type Failure = biparse::failure::types::Rich;
-    type Supply = biparse::cst::NewtypeSupply<Id>;
-    type ErrorSupply = usize;
+    type PrimarySupply = biparse::cst::NewtypeSupply<Id>;
+    type SecondarySupply = usize;
+    type Failure = biparse::failure::types::Rich<Unit>;
+    type FailurePayload = Unit;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, FromPrimitive, ToPrimitive)]

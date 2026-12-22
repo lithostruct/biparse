@@ -15,7 +15,7 @@ fn make_parser<'src>() -> impl Parser<'src, str, Result<String, (usize, String)>
             .map(|(s1, s2)| s1 + s2))
         .map(Result::Ok)
         .recover(
-            just(Matches(SyntaxKind(1), |_: &char| true)).many(),
+            just(Matches::new::<str>(SyntaxKind(1), |_: &char| true)).many(),
             |uid, chars| Err((uid, chars.into_iter().collect::<String>())),
             SyntaxKind(999),
         )
@@ -60,7 +60,7 @@ fn recovery_success() {
     expect![[r#"
         (1, 9) expected:
              | └─ string "requirement"
-             | found: 8 at (1, 9)"#]]
+             | found: character 'u' at (1, 9)"#]]
     .assert_eq(&entry.0.to_string());
     // assert_eq!(entry.1.text(), "unexpected sequence!");
 }

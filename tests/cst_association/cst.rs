@@ -1,7 +1,7 @@
 //! Illustrative tests of CST construction corresponding to S-expression structure.
 
-use super::{Lang, SExp};
-use biparse::green::GreenInterner;
+use super::SExp;
+use biparse::{cst::NoLang, green::GreenInterner};
 use expect_test::expect;
 use rowan::SyntaxKind;
 
@@ -10,10 +10,10 @@ fn single_token() {
     let sexp = SExp::Symbol(String::from("lorem-ipsum"));
     let red = sexp
         .to_cst(&mut GreenInterner::new(), &mut None)
-        .canonize::<Lang>(SyntaxKind(99));
+        .canonize::<NoLang>(SyntaxKind(99));
     expect![[r#"
-        Node(99)@0..11
-          Node(0)@0..11 "lorem-ipsum"
+        SyntaxKind(99)@0..11
+          SyntaxKind(0)@0..11 "lorem-ipsum"
 
     "#]]
     .assert_debug_eq(red.tree());
@@ -44,20 +44,20 @@ fn nested() {
     );
     let red = sexp
         .to_cst(&mut GreenInterner::new(), &mut Some(0))
-        .canonize::<Lang>(SyntaxKind(100));
+        .canonize::<NoLang>(SyntaxKind(100));
 
     expect![[r#"
-        Node(100)@0..6
-          Node(3)@0..6
-            Node(0)@0..1
-              Node(0)@0..1 "a"
-            Node(1)@1..3
-              Node(0)@1..2 "b"
-              Node(0)@2..3 "c"
-            Node(2)@3..6
-              Node(0)@3..4 "d"
-              Node(0)@4..5 "e"
-              Node(0)@5..6 "f"
+        SyntaxKind(100)@0..6
+          SyntaxKind(3)@0..6
+            SyntaxKind(0)@0..1
+              SyntaxKind(0)@0..1 "a"
+            SyntaxKind(1)@1..3
+              SyntaxKind(0)@1..2 "b"
+              SyntaxKind(0)@2..3 "c"
+            SyntaxKind(2)@3..6
+              SyntaxKind(0)@3..4 "d"
+              SyntaxKind(0)@4..5 "e"
+              SyntaxKind(0)@5..6 "f"
 
     "#]]
     .assert_debug_eq(red.tree());
@@ -99,7 +99,7 @@ fn nested() {
     for i in 0..red.associations().len() {
         assert!(
             red.search(&i)
-                .is_some_and(|inner| matches!(inner.kind(), Lang::Node(t) if i == (t as usize)))
+                .is_some_and(|inner| inner.kind() == SyntaxKind(i as u16))
         )
     }
 }

@@ -9,6 +9,12 @@ use crate::{
 };
 
 /// Parser combinator for appending a CST node as a parent to an existing green forest.
+///
+/// # Note on Trivia Tokens / Nodes
+///
+/// This combinator omits trivia tokens or nodes at the ends of the CST forest,
+/// as identified by [`Input::skipped_trivia_kind`], if any.
+/// This generally produces more accurate span information.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub struct Node<P> {
@@ -62,8 +68,18 @@ where
         match &output.ast {
             ParseOutcome::Success(_) => {
                 // Take the CST forest and prepend the new predecessor.
-                let new_cst =
-                    state.with_interner(|interner| output.cst.attach_parent(self.kind, interner));
+                let new_cst = state.with_interner(|interner| {
+                    output
+                        .cst
+                        .attach_parent(
+                            self.kind,
+                            interner,
+                            input
+                                .skipped_trivia_kind()
+                                .map_or(vec![], |inner| vec![inner]),
+                        )
+                        .0
+                });
                 (
                     state,
                     ParseOutput {
@@ -83,7 +99,35 @@ where
         input: &'src I,
         state: ParseState<'src, I, E>,
     ) -> (ParseState<'src, I, E>, ParseOutput<(), E>) {
-        self.inner.check(input, state)
+        let (state, output) = self.inner.check(input, state);
+        match &output.ast {
+            ParseOutcome::Success(_) => {
+                // Take the CST forest and prepend the new predecessor.
+                let new_cst = state.with_interner(|interner| {
+                    output
+                        .cst
+                        .attach_parent(
+                            self.kind,
+                            interner,
+                            input
+                                .skipped_trivia_kind()
+                                .map_or(vec![], |inner| vec![inner]),
+                        )
+                        .0
+                });
+                (
+                    state,
+                    ParseOutput {
+                        ast: output.ast,
+                        cst: new_cst,
+                    },
+                )
+            }
+            _ => {
+                // No point in predecessor creation when the AST output is a (currently unrecovered) failure.
+                (state, output)
+            }
+        }
     }
     fn hint(&self) -> ParseHint {
         match &self.name {
@@ -97,11 +141,17 @@ where
 }
 
 /// Parser combinator for the association of AST and CST trees via [`IdSupply::Id`] correspondence.
+///
+/// # Note on Trivia Tokens / Nodes
+///
+/// This combinator omits trivia tokens or nodes at the ends of the CST forest,
+/// as identified by [`Input::skipped_trivia_kind`], if any.
+/// This generally produces more accurate span information.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Associate<P, F, A> {
     /// The inner parser.
     pub inner: P,
-    /// The closure receiving an `Id` from [`ParseEnvironment::Supply`] and the inner parser,
+    /// The closure receiving an `Id` from [`ParseEnvironment::PrimarySupply`] and the inner parser,
     /// returning a payload of type `A`.
     pub closure: F,
     /// The [`SyntaxKind`] of the CST node, which takes the existing forest as its children.
@@ -153,7 +203,7 @@ impl<'src, I: Input + ?Sized, A, B, E: ParseEnvironment, P, F> Parser<'src, I, B
     for Associate<P, F, A>
 where
     P: Parser<'src, I, A, E>,
-    F: Fn(<E::Supply as IdSupply>::Id, A) -> B,
+    F: Fn(<E::PrimarySupply as IdSupply>::Id, A) -> B,
 {
     fn parse(
         &self,
@@ -166,9 +216,14 @@ where
                 let fresh_id = state.supply.next_id();
                 // Take the CST forest and prepend + associate the new parent.
                 let new_cst = state.with_interner(|interner| {
-                    output
-                        .cst
-                        .associate_new_parent(self.kind, fresh_id.clone(), interner)
+                    output.cst.associate_new_parent(
+                        self.kind,
+                        fresh_id.clone(),
+                        interner,
+                        input
+                            .skipped_trivia_kind()
+                            .map_or(vec![], |inner| vec![inner]),
+                    )
                 });
 
                 let new_payload = (self.closure)(fresh_id, payload);
@@ -193,13 +248,43 @@ where
             }
         }
     }
+
     fn check(
         &self,
         input: &'src I,
         state: ParseState<'src, I, E>,
     ) -> (ParseState<'src, I, E>, ParseOutput<(), E>) {
-        self.inner.check(input, state)
+        let (state, output) = self.inner.check(input, state);
+        match &output.ast {
+            ParseOutcome::Success(_) => {
+                // Take the CST forest and prepend the new predecessor.
+                let new_cst = state.with_interner(|interner| {
+                    output
+                        .cst
+                        .attach_parent(
+                            self.kind,
+                            interner,
+                            input
+                                .skipped_trivia_kind()
+                                .map_or(vec![], |inner| vec![inner]),
+                        )
+                        .0
+                });
+                (
+                    state,
+                    ParseOutput {
+                        ast: output.ast,
+                        cst: new_cst,
+                    },
+                )
+            }
+            _ => {
+                // No point in predecessor creation when the AST output is a (currently unrecovered) failure.
+                (state, output)
+            }
+        }
     }
+
     fn hint(&self) -> ParseHint {
         match &self.name {
             Some(name) => ParseHint::Named {

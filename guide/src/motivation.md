@@ -10,7 +10,7 @@ Most language experiments simply don't bother with a source-to-CST parser, becau
 
 This project makes two contributions:
 - Despite being a parser combinator ecosystem comparable to [`chumsky`](https://crates.io/crates/chumsky) in its intuitive use, all parser combinators natively support CST construction and do so automatically. You essentially get a CST without even trying.
-- [`associate`](./combinators/3_transformation.md#associate) combinators provide AST-CST correspondence through a configurable `Id` embedding, making it trivial to track which AST constructs correspond to the text and spans the CST node contains.
+- [`associate`](./combinators/listing.md#transformation-combinators) combinators provide AST-CST correspondence through a configurable `Id` embedding, making it trivial to track which AST constructs correspond to the text and spans the CST node contains.
 
 This crate is unlikely to be stellar at performance compared to other options. If you want something that's quick to pick up and hack on though? Biparse may be just for you.
 
@@ -32,7 +32,7 @@ Minor points of contention are that:
 
 In contrast, Biparse:
 - Is based on [parsing expression grammars](https://en.wikipedia.org/wiki/Parsing_expression_grammar), which follows ordered choice and execution-based control flow.
-- [`recover`](./combinators/4_commitment_and_error_recovery.md#recovery-parsing-recover) combinators allow for arbitrary recovery strategies, offering significant granularity to parser authors.
+- [`recover`](./combinators/listing.md#commitment-and-recovery-combinators) combinators allow for arbitrary recovery strategies, offering significant granularity to parser authors.
 
 Some may find Biparse's style of parser writing more familiar coming from handwritten recursive descent.
 

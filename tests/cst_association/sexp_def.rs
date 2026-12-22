@@ -1,13 +1,28 @@
-use std::str::FromStr;
+use std::{num::ParseIntError, str::FromStr};
 
-use biparse::{
-    cst::IdSupply, green::GreenInterner, input::str::SkippingStr, parse::TerminalFailure,
-    prelude::*,
-};
+use biparse::{cst::IdSupply, green::GreenInterner, input::str::SkippingStr, prelude::*};
 use expect_test::expect;
 use indoc::indoc;
 use proptest::{arbitrary::any, proptest, strategy::Strategy};
 use rowan::{NodeOrToken, SyntaxKind};
+use thiserror::Error;
+
+/// A [`ParseEnvironment`] implementor.
+pub struct Custom;
+impl ParseEnvironment for Custom {
+    type PrimarySupply = usize;
+    type SecondarySupply = usize;
+
+    type Failure = failure::types::Rich<Self::FailurePayload>;
+    type FailurePayload = ParseSExpError;
+}
+#[derive(Debug, Clone, Error)]
+pub enum ParseSExpError {
+    #[error("invalid data: {0}")]
+    InvalidData(&'static str),
+    #[error(transparent)]
+    ConversionError(#[from] ParseIntError),
+}
 
 /// A specialized S-expression variant, which embeds a SyntaxKind.
 ///
@@ -37,11 +52,26 @@ impl SExp {
         }
     }
     /// Converts `self` to an associated green tree.
+    ///
+    /// This method assumes all tokens are meaningful and should not be excluded from parent attachment.
+    /// To speficy a trivia policy, use [`Self::to_cst_with`].
     pub fn to_cst(
         &self,
         interner: &mut GreenInterner,
         supply: &mut Option<usize>,
     ) -> AssociatedGreenCst<usize, usize, ()> {
+        self.to_cst_with(std::iter::empty(), interner, supply)
+    }
+    /// Converts `self` to an associated green tree.
+    ///
+    /// A trivia policy `skipped_kinds` is required, which excludes eligible tokens or nodes from parent attachment.
+    pub fn to_cst_with(
+        &self,
+        skipped_kinds: impl IntoIterator<Item = SyntaxKind>,
+        interner: &mut GreenInterner,
+        supply: &mut Option<usize>,
+    ) -> AssociatedGreenCst<usize, usize, ()> {
+        let skipped_kinds: im::HashSet<SyntaxKind> = skipped_kinds.into_iter().collect();
         match self {
             SExp::Symbol(s) => {
                 let token = interner.token(SyntaxKind(0), s);
@@ -49,32 +79,22 @@ impl SExp {
             }
             SExp::List(kind, sexps) => {
                 let forest = sexps.iter().fold(AssociatedGreenCst::new(), |acc, child| {
-                    acc.merge_with(child.to_cst(interner, supply))
+                    acc.merge_with(child.to_cst_with(skipped_kinds.clone(), interner, supply))
                 });
                 if let Some(supply) = supply {
                     let fresh_id = supply.next_id();
+                    let (forest, index) = forest.attach_parent(*kind, interner, skipped_kinds);
                     forest
-                        .associate_new_parent(*kind, fresh_id, interner)
-                        .diagnose_root_at(0, fresh_id, ())
+                        .associate_root_at(index, fresh_id)
+                        .diagnose_root_at(index, fresh_id, ())
                 } else {
-                    forest.attach_parent(*kind, interner)
+                    forest.attach_parent_for(.., *kind, interner)
                 }
             }
         }
     }
 
     /// Attempts to construct [`Self`] via parsing of an S-expression.
-    /// The [`FromStr`] implementation delegates to this function.
-    ///
-    /// Refer to [`Self::parse_with`] for expected format.
-    pub fn parse(
-        s: &str,
-    ) -> Result<Self, TerminalFailure<<environment::Rich as ParseEnvironment>::Failure>> {
-        SExp::parse_with::<environment::Rich>(s)
-    }
-
-    /// Attempts to construct [`Self`] via parsing of an S-expression,
-    /// using the given [`ParseEnvironment`].
     ///
     /// Construction follows the following PEG:
     /// ```markdown,ignore
@@ -87,36 +107,25 @@ impl SExp {
     /// - Identifiers begin with an alphabetical character,
     ///   followed by any number of alphanumeric characters or `_` and `-`.
     ///   This is considerably narrower than an arbitrary [`String`] value.
-    /// - Syntax kinds are [`u16`] digits not exceeding [`u16::MAX`] `- 1`.
-    ///   This is to retain the injective invariants for [`Lang`].
+    ///   Identifiers are automatically considered to have [`SyntaxKind`] `== 0`.
+    /// - Syntax kinds are [`u16`] digits.
     ///
     /// CST information from the parse is discarded, and no recovery is attempted in the event of malformed input.
-    pub fn parse_with<E: ParseEnvironment>(s: &str) -> Result<Self, TerminalFailure<E::Failure>> {
+    pub fn parse(s: &str) -> Result<Self, TerminalFailure<Custom>> {
         let skipping = SkippingStr::whitespace(s, SyntaxKind(100));
 
         // It doesn't matter what CST data we assign here because it can never be accurate.
-        use std::io::{Error, ErrorKind};
-        let syntax_kind: Box<dyn Parser<'_, SkippingStr<'_>, SyntaxKind, E>> =
+        let syntax_kind: Box<dyn Parser<'_, SkippingStr<'_>, SyntaxKind, Custom>> =
             just((SyntaxKind(2), regex::Regex::new(r":[0-9]+").unwrap()))
-                .try_map(|s: &str| {
-                    if s == ":65535" {
-                        Err(Error::new(
-                            ErrorKind::InvalidData,
-                            "invalid value of node SyntaxKind 'u16::MAX'",
-                        ))
-                    } else {
-                        // need to trim colon before try-mapping onto u16.
-                        Ok(&s[1..])
-                    }
-                })
+                .map(|s: &str| &s[1..]) // Strip colon.
                 .try_map(u16::from_str)
                 .map(SyntaxKind)
                 .boxed();
 
-        let parser: Recursive<dyn Parser<'_, SkippingStr<'_>, SExp, E>> =
+        let parser: Recursive<dyn Parser<'_, SkippingStr<'_>, SExp, Custom>> =
             Recursive::new_as("sexp", |this| {
                 // base case: identifier.
-                just::<SkippingStr<'_>, E, (SyntaxKind, regex::Regex)>((
+                just::<SkippingStr<'_>, Custom, (SyntaxKind, regex::Regex)>((
                     SyntaxKind(0),
                     regex::Regex::new(r"[a-zA-Z][a-zA-Z0-9_-]*").unwrap(),
                 ))
@@ -138,48 +147,19 @@ impl SExp {
     }
 }
 impl FromStr for SExp {
-    type Err = TerminalFailure<<environment::Rich as ParseEnvironment>::Failure>;
+    type Err = TerminalFailure<Custom>;
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        SExp::parse_with::<environment::Rich>(s)
-    }
-}
-
-/// [`rowan::Language`] implementor.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Lang {
-    /// Token. represented as [`u16::MAX`].
-    Token,
-    /// Node.
-    /// Representation invariant: field must *not* be [`u16::MAX`]!
-    Node(u16),
-}
-impl rowan::Language for Lang {
-    type Kind = Self;
-    fn kind_from_raw(raw: SyntaxKind) -> Self::Kind {
-        if raw.0 == u16::MAX {
-            Lang::Token
-        } else {
-            Lang::Node(raw.0)
-        }
-    }
-    fn kind_to_raw(kind: Self::Kind) -> SyntaxKind {
-        match kind {
-            Lang::Token => SyntaxKind(u16::MAX),
-            Lang::Node(u) => {
-                assert_ne!(u, u16::MAX);
-                SyntaxKind(u)
-            }
-        }
+        SExp::parse(s)
     }
 }
 
 /// [`SExp`] generation strategy. Used for fuzzing.
 pub fn sexp_strategy() -> impl Strategy<Value = SExp> {
     let symbol = r"[a-zA-Z][a-zA-Z0-9_-]{0,15}".prop_map(SExp::Symbol);
-    let kind = any::<u16>().prop_map(|inner| SyntaxKind(inner.saturating_sub(1)));
+    let kind = any::<u16>();
     symbol.prop_recursive(8, 256, 10, move |inner| {
-        (kind.clone(), proptest::collection::vec(inner, 0..10))
-            .prop_map(|(kind, vec)| SExp::List(kind, vec))
+        (kind, proptest::collection::vec(inner, 0..10))
+            .prop_map(|(kind, vec)| SExp::List(SyntaxKind(kind), vec))
     })
 }
 
@@ -206,10 +186,6 @@ fn sexp_metatest() {
         )
     "#]]
     .assert_debug_eq(&sexp);
-
-    let err = SExp::from_str("(:65535)").unwrap_err();
-    expect!["(1, 8) invalid value of node SyntaxKind 'u16::MAX'"]
-        .assert_eq(&err.terminating.to_string());
 }
 
 #[test]

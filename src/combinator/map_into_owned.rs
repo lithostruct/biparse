@@ -131,7 +131,7 @@ impl<P, F, A> TryMap<P, F, A> {
     where
         P: Parser<'src, I, A, E>,
         F: Fn(A) -> Result<B, Error>,
-        Error: std::error::Error + 'static,
+        Error: Into<E::FailurePayload>,
     {
         TryMap {
             inner,
@@ -145,7 +145,7 @@ impl<'src, I: Input + ?Sized, A, E: ParseEnvironment, P, F, B, Error> Parser<'sr
 where
     P: Parser<'src, I, A, E>,
     F: Fn(A) -> Result<B, Error>,
-    Error: std::error::Error + 'static,
+    Error: Into<E::FailurePayload>,
 {
     fn parse(
         &self,
@@ -156,9 +156,11 @@ where
         let new_ast = match output.ast {
             ParseOutcome::Success(success) => match (self.closure)(success) {
                 Ok(payload) => ParseOutcome::Success(payload),
-                Err(e) => {
-                    ParseOutcome::Committed(E::Failure::custom_failure_at(input, state.cursor, e))
-                }
+                Err(payload) => ParseOutcome::Committed(E::Failure::from_payload_at(
+                    input,
+                    state.cursor,
+                    payload.into(),
+                )),
             },
             ParseOutcome::Speculative(_) | ParseOutcome::Committed(_) | ParseOutcome::Fatal(_) => {
                 output.ast.map(|_| unreachable!() as B)

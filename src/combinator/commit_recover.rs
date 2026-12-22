@@ -153,6 +153,12 @@ where
 /// Speculative or committed failure in the recovery parser surfacing during recovery
 /// *will* cause the committed failure to propagate outwards.
 /// For this reason, it is recommended to keep the recovery parser as simple as possible.
+///
+/// # Note on Trivia Tokens / Nodes
+///
+/// This combinator omits trivia tokens or nodes at the ends of the CST forest,
+/// as identified by [`Input::skipped_trivia_kind`], if any.
+/// This generally produces more accurate span information.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Recover<F, R, B, C> {
     /// The fallible parser, assumed to potentially produce a [`ParseOutcome::Committed`] failure from which to recover from.
@@ -160,7 +166,7 @@ pub struct Recover<F, R, B, C> {
     /// The recovery parser, from which recovery is attempted.
     /// Produces an AST payload of type `B`.
     pub recovery: R,
-    /// The recovery closure, receiving an `Id` from [`ParseEnvironment::ErrorSupply`] and a successful recovery parse,
+    /// The recovery closure, receiving an `Id` from [`ParseEnvironment::SecondarySupply`] and a successful recovery parse,
     /// producing the corresponding payload type `A` expected from the fallible parser.
     pub closure: C,
     /// The [`SyntaxKind`] of the CST node constructed upon successful recovery.
@@ -178,7 +184,7 @@ impl<F, R, B, C> Recover<F, R, B, C> {
     where
         F: Parser<'src, I, A, E>,
         R: Parser<'src, I, B, E>,
-        C: Fn(<E::ErrorSupply as IdSupply>::Id, B) -> A,
+        C: Fn(<E::SecondarySupply as IdSupply>::Id, B) -> A,
     {
         let kind = kind.into();
         Recover {
@@ -195,7 +201,7 @@ impl<'src, I: Input + ?Sized, A, E: ParseEnvironment, B, F, R, C> Parser<'src, I
 where
     F: Parser<'src, I, A, E>,
     R: Parser<'src, I, B, E>,
-    C: Fn(<E::ErrorSupply as IdSupply>::Id, B) -> A,
+    C: Fn(<E::SecondarySupply as IdSupply>::Id, B) -> A,
 {
     fn parse(
         &self,
@@ -221,7 +227,15 @@ where
                     output
                         .cst
                         .merge_with(recovery_output.cst)
-                        .diagnose_new_parent(self.kind, error_id.clone(), failure, interner)
+                        .diagnose_new_parent(
+                            self.kind,
+                            error_id.clone(),
+                            failure,
+                            interner,
+                            input
+                                .skipped_trivia_kind()
+                                .map_or(vec![], |inner| vec![inner]),
+                        )
                 });
                 let recovery_payload = (self.closure)(error_id, recovery_success);
                 (

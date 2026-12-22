@@ -73,7 +73,7 @@ impl<'src, I: Input + ?Sized, A, E: ParseEnvironment> Parser<'src, I, A, E> for 
         input: &'src I,
         state: ParseState<'src, I, E>,
     ) -> (ParseState<'src, I, E>, ParseOutput<A, E>) {
-        let failure = E::Failure::failure_at(
+        let failure = E::Failure::native_at(
             input,
             state.cursor,
             FailureKind::FailPrimitive {
@@ -93,7 +93,7 @@ impl<'src, I: Input + ?Sized, A, E: ParseEnvironment> Parser<'src, I, A, E> for 
         input: &'src I,
         state: ParseState<'src, I, E>,
     ) -> (ParseState<'src, I, E>, ParseOutput<(), E>) {
-        let failure = E::Failure::failure_at(
+        let failure = E::Failure::native_at(
             input,
             state.cursor,
             FailureKind::FailPrimitive {
@@ -149,7 +149,7 @@ impl<'src, I: Input + ?Sized, E: ParseEnvironment> Parser<'src, I, (), E> for En
             },
             ParseOutput {
                 ast: input.peek(cursor).map_or(ParseOutcome::Success(()), |_| {
-                    let failure = E::Failure::failure_at(
+                    let failure = E::Failure::native_at(
                         input,
                         cursor,
                         FailureKind::ExpectedFound {

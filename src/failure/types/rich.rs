@@ -1,4 +1,9 @@
-use std::{borrow::Cow, hash::Hash, sync::Arc};
+use std::{
+    borrow::Cow,
+    error::Error,
+    fmt::{Debug, Display},
+    hash::Hash,
+};
 
 use thiserror::Error;
 
@@ -11,8 +16,8 @@ use crate::{
 /// Enum used by the [`Rich`] failure type, representing the failure kinds of parsing.
 ///
 /// Variants and fields closely resemble that of [`FailureKind`].
-#[derive(Debug, Clone, Error)]
-pub enum RichKind {
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Error)]
+pub enum RichKind<E> {
     /// Expected a certain pattern, failed to match.
     /// This may correspond to a cursor location in which the input diverges.
     #[error("{}{}",
@@ -24,7 +29,7 @@ pub enum RichKind {
             tree
         },
         if diverges_at.len() == 1 {
-            format!("\nfound: {} at {}", diverges_at[0].1, diverges_at[0].0)
+            format!("\nfound: {} at {}", diverges_at[0].2, diverges_at[0].0)
         } else { String::new() }
     )]
     ExpectedFound {
@@ -93,108 +98,12 @@ pub enum RichKind {
     #[error("composite failure")]
     CompositeFailure,
 
-    /// Custom failure from an [`std::error::Error`] implementor, as its textual representation.
-    ///
-    /// Note that for [`PartialEq`], [`Eq`] and [`Hash`](std::hash::Hash), the payload is compared or hashed by *pointer* equality.
-    /// This means that custom failures constructed at different sites will not be considered equal,
-    /// even if they contain identical payloads.
-    /// However, values from [`Clone`] always will compare as equal.
-    #[error(transparent)]
-    Custom(Arc<dyn std::error::Error>),
-}
-impl PartialEq for RichKind {
-    fn eq(&self, other: &Self) -> bool {
-        match (self, other) {
-            (Self::Custom(l0), Self::Custom(r0)) => {
-                // Non-default implementation: dyn objects compared by pointer identity.
-                // This satisfies symmetry, transitivity, consistency and reflexivity.
-                //
-                // Thin pointer comparison is assumed sufficient under `Arc`,
-                // barring unsafe shenanigans.
-                std::ptr::addr_eq(Arc::as_ptr(l0), Arc::as_ptr(r0))
-            }
-
-            // Default implementation...
-            (
-                Self::ExpectedFound {
-                    hint: l_hint,
-                    diverges_at: l_diverges_at,
-                },
-                Self::ExpectedFound {
-                    hint: r_hint,
-                    diverges_at: r_diverges_at,
-                },
-            ) => l_hint == r_hint && l_diverges_at == r_diverges_at,
-            (
-                Self::UnboundedRecursion { info: l_info },
-                Self::UnboundedRecursion { info: r_info },
-            ) => l_info == r_info,
-            (
-                Self::FailPrimitive { message: l_message },
-                Self::FailPrimitive { message: r_message },
-            ) => l_message == r_message,
-            (Self::UndefinedParser { name: l_name }, Self::UndefinedParser { name: r_name }) => {
-                l_name == r_name
-            }
-            (Self::DroppedParser { name: l_name }, Self::DroppedParser { name: r_name }) => {
-                l_name == r_name
-            }
-            (
-                Self::NonGrowingRepetition {
-                    inner_hint: l_inner_hint,
-                },
-                Self::NonGrowingRepetition {
-                    inner_hint: r_inner_hint,
-                },
-            ) => l_inner_hint == r_inner_hint,
-
-            _ => core::mem::discriminant(self) == core::mem::discriminant(other),
-        }
-    }
-}
-impl Eq for RichKind {}
-impl Hash for RichKind {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        // Default implementation.
-        core::mem::discriminant(self).hash(state);
-
-        match self {
-            // Non-default implementation: dyn objects hashed by pointer identity.
-            // This is consistent with `PartialEq` and `Eq`.
-            RichKind::Custom(error) => {
-                Arc::as_ptr(error).hash(state);
-            }
-
-            // Default implementation...
-            RichKind::ExpectedFound { hint, diverges_at } => {
-                hint.hash(state);
-                diverges_at.hash(state);
-            }
-            RichKind::UnboundedRecursion { info } => {
-                info.hash(state);
-            }
-            RichKind::FailPrimitive { message } => {
-                message.hash(state);
-            }
-            RichKind::UndefinedParser { name } | RichKind::DroppedParser { name } => {
-                name.hash(state);
-            }
-            RichKind::NonGrowingRepetition { inner_hint } => {
-                inner_hint.hash(state);
-            }
-            RichKind::InsufficientRepetition {
-                minimum_repetitions,
-                in_repetition,
-            } => {
-                minimum_repetitions.hash(state);
-                in_repetition.hash(state);
-            }
-            RichKind::CompositeFailure => (),
-        }
-    }
+    /// Custom failure, constructed from a user payload.
+    #[error("custom: {0}")]
+    Custom(E),
 }
 
-impl<I: Input + ?Sized> TryFrom<FailureKind<I>> for RichKind {
+impl<I: Input + ?Sized, E> TryFrom<FailureKind<I>> for RichKind<E> {
     type Error = ();
     fn try_from(value: FailureKind<I>) -> Result<Self, Self::Error> {
         let kind = match value {
@@ -221,37 +130,50 @@ impl<I: Input + ?Sized> TryFrom<FailureKind<I>> for RichKind {
 }
 
 /// Failure type that preserves most information supplied at the site of failure.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Error)]
-#[error("{position} {}{}",
-    {
-        let prefix_length = position.to_string().len();
-        let prefix = " ".repeat(prefix_length - 1) + "| ";
-        indent::indent_with(prefix, kind.to_string())
-    },
-    if !self.supplemental.is_empty() {
-        format!("\nsupplemental diagnostics:{}",
-            self.supplemental.iter()
-                .map(|inner| {
-                    let mut inner_str = inner.to_string();
-                    inner_str.insert(0, '\n');
-                    indent::indent_all_by(4, inner_str)
-                })
-                .collect::<String>()
-        )
-    } else { String::new() }
-)]
-pub struct Rich {
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Rich<E> {
     /// The line-column position at which this failure occurred.
     pub position: LineColumn,
     /// The byte offset at which this failure occurred.
     pub byte_offset: usize,
     /// The kind of failure. Carries payload information.
-    pub kind: RichKind,
+    pub kind: RichKind<E>,
     /// Supplemental information regarding this failure value.
     pub supplemental: Vec<Self>,
 }
-impl ParseFailure for Rich {
-    fn failure_at<I: Input + ?Sized>(input: &I, cursor: I::Cursor, kind: FailureKind<I>) -> Self {
+impl<E: Display> Display for Rich<E> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let prefix_length = self.position.to_string().len();
+        let prefix = " ".repeat(prefix_length - 1) + "| ";
+        let kind = indent::indent_with(prefix, self.kind.to_string());
+
+        let supplemental = if !self.supplemental.is_empty() {
+            format!(
+                "\nsupplemental diagnostics:{}",
+                self.supplemental
+                    .iter()
+                    .map(|inner| {
+                        let mut inner_str = inner.to_string();
+                        inner_str.insert(0, '\n');
+                        indent::indent_all_by(4, inner_str)
+                    })
+                    .collect::<String>()
+            )
+        } else {
+            String::new()
+        };
+
+        write!(f, "{} {kind}{supplemental}", self.position)
+    }
+}
+impl<E: Error + 'static> std::error::Error for Rich<E> {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        Some(&self.kind)
+    }
+}
+
+impl<E: Debug + Clone> ParseFailure<E> for Rich<E> {
+    fn native_at<I: Input + ?Sized>(input: &I, cursor: I::Cursor, kind: FailureKind<I>) -> Self {
         let kind = match kind {
             FailureKind::ExpectedFound {
                 hint,
@@ -278,15 +200,11 @@ impl ParseFailure for Rich {
         }
     }
 
-    fn custom_failure_at<I: Input + ?Sized, E: std::error::Error + 'static>(
-        input: &I,
-        cursor: I::Cursor,
-        payload: E,
-    ) -> Self {
+    fn from_payload_at<I: Input + ?Sized>(input: &I, cursor: I::Cursor, payload: E) -> Self {
         Self {
             position: input.to_line_col(cursor),
             byte_offset: input.byte_offset(cursor),
-            kind: RichKind::Custom(Arc::new(payload)),
+            kind: RichKind::Custom(payload),
             supplemental: Vec::new(),
         }
     }
@@ -354,7 +272,7 @@ impl ParseFailure for Rich {
         let supplemental = supplemental
             .into_iter()
             .flat_map(|elem| {
-                if elem.kind == RichKind::CompositeFailure {
+                if matches!(elem.kind, RichKind::CompositeFailure) {
                     // Position information of inner composite lost.
                     // I consider this acceptable.
                     elem.supplemental
@@ -372,9 +290,7 @@ impl ParseFailure for Rich {
         }
     }
     fn supplement(mut self, additional: Self) -> Self {
-        if self != additional {
-            self.supplemental.push(additional);
-        } // Redundant information identical to principal failure is discarded.
+        self.supplemental.push(additional);
         self
     }
 
