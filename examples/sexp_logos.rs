@@ -155,7 +155,7 @@ fn repl() {
                     Ok(value) => println!("parsed: {}", value.into_ast_only()),
                     Err(error) => println!("error: {}", error.terminating),
                 };
-            },
+            }
             Err(_) => println!("error: input cannot be read as valid UTF-8"),
         }
     }

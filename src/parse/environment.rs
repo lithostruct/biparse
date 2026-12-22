@@ -3,7 +3,11 @@
 //! Users are encouraged to define their own zero-sized structs implementing [`ParseEnvironment`]
 //! for different associated types.
 
-use std::{fmt::{Debug, Display}, error::Error, marker::PhantomData};
+use std::{
+    error::Error,
+    fmt::{Debug, Display},
+    marker::PhantomData,
+};
 
 use crate::{
     cst::IdSupply,

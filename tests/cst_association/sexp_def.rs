@@ -83,9 +83,9 @@ impl SExp {
                 });
                 if let Some(supply) = supply {
                     let fresh_id = supply.next_id();
-                    let (forest, index) = forest
-                        .attach_parent(*kind, interner, skipped_kinds);
-                    forest.associate_root_at(index, fresh_id)
+                    let (forest, index) = forest.attach_parent(*kind, interner, skipped_kinds);
+                    forest
+                        .associate_root_at(index, fresh_id)
                         .diagnose_root_at(index, fresh_id, ())
                 } else {
                     forest.attach_parent_for(.., *kind, interner)

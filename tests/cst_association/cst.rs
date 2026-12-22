@@ -1,7 +1,7 @@
 //! Illustrative tests of CST construction corresponding to S-expression structure.
 
 use super::SExp;
-use biparse::{green::GreenInterner, cst::NoLang};
+use biparse::{cst::NoLang, green::GreenInterner};
 use expect_test::expect;
 use rowan::SyntaxKind;
 

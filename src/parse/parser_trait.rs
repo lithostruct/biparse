@@ -189,9 +189,9 @@ pub trait ParserExt<
         Map::new(self, closure)
     }
     /// Chains `self` to add a new parent to the current CST forest.
-    /// 
+    ///
     /// # Note on Trivia Tokens / Nodes
-    /// 
+    ///
     /// This combinator omits trivia tokens or nodes at the ends of the CST forest,
     /// as identified by [`Input::skipped_trivia_kind`], if any.
     /// This generally produces more accurate span information.
@@ -204,12 +204,12 @@ pub trait ParserExt<
     /// Chains `self` to add a new parent to the current CST forest.
     ///
     /// Additionally provides a name to the parser object for use in diagnostics.
-    /// 
+    ///
     /// # Note on Trivia Tokens / Nodes
-    /// 
+    ///
     /// This combinator omits trivia tokens or nodes at the ends of the CST forest,
     /// as identified by [`Input::skipped_trivia_kind`], if any.
-/// This generally produces more accurate span information.
+    /// This generally produces more accurate span information.
     fn named(self, name: impl Into<Cow<'static, str>>, kind: impl Into<SyntaxKind>) -> Node<Self>
     where
         Self: Sized,
@@ -220,9 +220,9 @@ pub trait ParserExt<
     /// and associate it with the fresh `Id` supplied to the closure.
     ///
     /// Resulting parser produces `B` on success, where `B` is the return type of the closure.
-    /// 
+    ///
     /// # Note on Trivia Tokens / Nodes
-    /// 
+    ///
     /// This combinator omits trivia tokens or nodes at the ends of the CST forest,
     /// as identified by [`Input::skipped_trivia_kind`], if any.
     /// This generally produces more accurate span information.
@@ -347,9 +347,9 @@ pub trait ParserExt<
     /// Failures surfacing from the recovery parser will result in
     /// resuming propagation of the failure from the fallible `self` parser.
     /// Hence, it is recommended to keep recovery simple relative to the fallible parser.
-    /// 
+    ///
     /// # Note on Trivia Tokens / Nodes
-    /// 
+    ///
     /// This combinator omits trivia tokens or nodes at the ends of the CST forest,
     /// as identified by [`Input::skipped_trivia_kind`], if any.
     /// This generally produces more accurate span information.
@@ -521,21 +521,14 @@ pub mod derived {
         Option<(A, Vec<A>)>,
     >;
     /// The derived parser type of [`ParserExt::separated_by1`].
-    pub type SeparatedBy1<'src, SELF, A, S, B> =
-        Then<SELF, Repetition<IgnoreThen<S, SELF, B, A>>>;
+    pub type SeparatedBy1<'src, SELF, A, S, B> = Then<SELF, Repetition<IgnoreThen<S, SELF, B, A>>>;
 
     /// The derived parser type of [`ParserExt::either_or`].
     pub type EitherOr<L, R, A, B> =
         Or<Map<L, fn(A) -> Either<A, B>, A>, Map<R, fn(B) -> Either<A, B>, B>>;
     /// The derived parser type of [`ParserExt::or_default`].
-    pub type OrDefault<'src, SELF, I, A, E> = Or<
-        SELF,
-        Map<
-            As<'src, I, (), E, Success>,
-            fn(()) -> A,
-            (),
-        >
-    >;
+    pub type OrDefault<'src, SELF, I, A, E> =
+        Or<SELF, Map<As<'src, I, (), E, Success>, fn(()) -> A, ()>>;
     /// The derived parser type of [`ParserExt::optional`].
     pub type Optional<'src, SELF, I, A, E> = Or<
         Map<SELF, fn(A) -> Option<A>, A>,

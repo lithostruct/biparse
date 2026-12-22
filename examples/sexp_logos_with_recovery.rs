@@ -184,15 +184,18 @@ fn repl() {
                     Ok(value) => {
                         let (sexp, diagnostics) = value.into_ast();
                         println!("parsed: {}", sexp);
-                        println!("diagnostics:\n- {}", diagnostics.iter()
-                            .map(ToString::to_string)
-                            .collect::<Vec<String>>()
-                            .join("\n- ")
+                        println!(
+                            "diagnostics:\n- {}",
+                            diagnostics
+                                .iter()
+                                .map(ToString::to_string)
+                                .collect::<Vec<String>>()
+                                .join("\n- ")
                         );
-                    },
+                    }
                     Err(error) => println!("error: {}", error.terminating),
                 };
-            },
+            }
             Err(_) => println!("error: input cannot be read as valid UTF-8"),
         }
     }

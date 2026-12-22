@@ -62,7 +62,7 @@ jobs:
   
   semver:
     name: Semver Check
-    if: ${{ vars.SEMVER_CHECKS_ENABLED == 'true' }}
+    if: ${{ vars.SEMVER_CHECKS_ENABLED }}
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -120,7 +120,7 @@ jobs:
 
   publish-dry-run:
     name: Publish Dry Run
-    if: ${{ vars.SEMVER_CHECKS_ENABLED == 'true' }}
+    if: ${{ vars.SEMVER_CHECKS_ENABLED }}
     runs-on: windows-latest
     steps:
       - name: Checkout

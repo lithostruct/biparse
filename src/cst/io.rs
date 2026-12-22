@@ -307,7 +307,7 @@ where
     /// and remain in the top-level as siblings to the new node.  
     /// If the entire forest is considered to contain no useful subforests, `0..0` is selected, and the node
     /// is inserted to the left of all other forests.
-    /// 
+    ///
     /// The position at which this parent is attached is also returned.
     ///
     /// To specify a specific range at which this parent attachment should be performed,
@@ -378,7 +378,7 @@ where
         self
     }
     /// Associates a root node as the new parent of the forest, with the corresponding `PrimaryId`.
-    /// 
+    ///
     /// This method does not return the position at which the parent is inserted,
     /// particularly when interacting with skipped nodes or tokens.
     /// Use [`Self::attach_parent`] if this information is desirable.
@@ -429,7 +429,7 @@ where
     /// This method does not return the position at which the parent is inserted,
     /// particularly when interacting with skipped nodes or tokens.
     /// Use [`Self::attach_parent`] if this information is desirable.
-    /// 
+    ///
     /// # Panics
     ///
     /// Panics if `with` already exists in the diagnostics table.

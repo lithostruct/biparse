@@ -9,9 +9,9 @@ use crate::{
 };
 
 /// Parser combinator for appending a CST node as a parent to an existing green forest.
-/// 
+///
 /// # Note on Trivia Tokens / Nodes
-/// 
+///
 /// This combinator omits trivia tokens or nodes at the ends of the CST forest,
 /// as identified by [`Input::skipped_trivia_kind`], if any.
 /// This generally produces more accurate span information.
@@ -69,13 +69,16 @@ where
             ParseOutcome::Success(_) => {
                 // Take the CST forest and prepend the new predecessor.
                 let new_cst = state.with_interner(|interner| {
-                    output.cst.attach_parent(
-                        self.kind,
-                        interner,
-                        input
-                            .skipped_trivia_kind()
-                            .map_or(vec![], |inner| vec![inner]),
-                    ).0
+                    output
+                        .cst
+                        .attach_parent(
+                            self.kind,
+                            interner,
+                            input
+                                .skipped_trivia_kind()
+                                .map_or(vec![], |inner| vec![inner]),
+                        )
+                        .0
                 });
                 (
                     state,
@@ -101,13 +104,16 @@ where
             ParseOutcome::Success(_) => {
                 // Take the CST forest and prepend the new predecessor.
                 let new_cst = state.with_interner(|interner| {
-                    output.cst.attach_parent(
-                        self.kind,
-                        interner,
-                        input
-                            .skipped_trivia_kind()
-                            .map_or(vec![], |inner| vec![inner]),
-                    ).0
+                    output
+                        .cst
+                        .attach_parent(
+                            self.kind,
+                            interner,
+                            input
+                                .skipped_trivia_kind()
+                                .map_or(vec![], |inner| vec![inner]),
+                        )
+                        .0
                 });
                 (
                     state,
@@ -135,9 +141,9 @@ where
 }
 
 /// Parser combinator for the association of AST and CST trees via [`IdSupply::Id`] correspondence.
-/// 
+///
 /// # Note on Trivia Tokens / Nodes
-/// 
+///
 /// This combinator omits trivia tokens or nodes at the ends of the CST forest,
 /// as identified by [`Input::skipped_trivia_kind`], if any.
 /// This generally produces more accurate span information.
@@ -253,13 +259,16 @@ where
             ParseOutcome::Success(_) => {
                 // Take the CST forest and prepend the new predecessor.
                 let new_cst = state.with_interner(|interner| {
-                    output.cst.attach_parent(
-                        self.kind,
-                        interner,
-                        input
-                            .skipped_trivia_kind()
-                            .map_or(vec![], |inner| vec![inner]),
-                    ).0
+                    output
+                        .cst
+                        .attach_parent(
+                            self.kind,
+                            interner,
+                            input
+                                .skipped_trivia_kind()
+                                .map_or(vec![], |inner| vec![inner]),
+                        )
+                        .0
                 });
                 (
                     state,
